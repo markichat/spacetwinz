@@ -350,7 +350,7 @@ class TourChat{
  <p class="tc-fine">The owner confirms or declines in their SpaceTwinz app. Nothing is paid here.</p>
 </form>
 <form class="tc-send">
- <div class="tc-me" hidden><input name="name" maxlength="40" autocomplete="name" placeholder="Your name"><input name="contact" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="Phone / WhatsApp (optional)"></div>
+ <div class="tc-me" hidden><input name="name" maxlength="40" autocomplete="name" placeholder="Your name"><input name="contact" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="Phone (optional)"></div>
  <div class="tc-row"><textarea name="text" rows="1" maxlength="1000" placeholder="Write a message…" aria-label="Message" required></textarea><button type="submit" class="tc-go" aria-label="Send">➤</button></div>
 </form>
 <p class="tc-err" role="alert" hidden></p>`;

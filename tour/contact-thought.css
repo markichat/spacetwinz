@@ -117,3 +117,4 @@
 @keyframes tc-in{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
 @media(max-width:560px){#tour-chat{right:0;left:0;bottom:0;width:100%;max-height:82vh;border-radius:22px 22px 0 0}#tc-toast{left:12px;right:12px}}
 @media(prefers-reduced-motion:reduce){#tour-chat,#tc-toast{animation:none}}
+#tour-chat .tc-two label{white-space:nowrap}#tour-chat label i{font-size:11px}
