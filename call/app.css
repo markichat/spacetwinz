@@ -44,3 +44,7 @@ button:disabled{opacity:.5;cursor:default}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:#06222e;padding:10px 18px;border-radius:20px;font-weight:600;z-index:20;box-shadow:0 8px 24px #0006}
 footer{text-align:center;font-size:12px;color:#7fb0b0;padding:0 20px calc(16px + env(safe-area-inset-bottom))}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+.seg button[aria-pressed="true"]#st-available{background:var(--green);color:#06222e}
+.seg button[aria-pressed="true"]#st-booked{background:var(--red);color:#fff}
+input[type=date]{color-scheme:dark}
