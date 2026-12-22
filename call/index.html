@@ -162,7 +162,8 @@ function onIncoming(call) {
   if (incoming || screen.el.classList.contains('show')) { call.on('open', () => call.close()); setTimeout(() => call.close(), 500); return; }
   incoming = call; fresh = false;
   const m = call.metadata || {};
-  $('fromtext').textContent = 'From your virtual tour' + (m.space ? ' of ' + String(m.space).slice(0, 60) : '');
+  $('fromtext').textContent = (m.kind === 'voice' ? 'Voice call' : 'Video call') + ' from your virtual tour' + (m.space ? ' of ' + String(m.space).slice(0, 60) : '');
+  document.querySelector('#incoming .ring').textContent = m.kind === 'voice' ? '📞' : '📹';
   show('incoming'); ring(true); broadcast();
   if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
     navigator.serviceWorker?.ready.then(r => r.showNotification('A visitor is calling', { body: 'Open SpaceTwinz Calls to answer', tag: 'st-call', renotify: true, icon: 'icon-192.png', vibrate: [400, 200, 400] })).catch(() => {});
@@ -174,7 +175,8 @@ function onIncoming(call) {
 async function accept() {
   const call = incoming; if (!call) return;
   ring(false); show('home');
-  media = await getMedia();
+  if (call.metadata?.kind === 'voice') { try { media = { stream: await navigator.mediaDevices.getUserMedia({ audio: true }), cam: false }; } catch { media = await getMedia(); media.stream.getVideoTracks().forEach(t => t.enabled = false); media.cam = false; } }
+  else media = await getMedia();
   screen.open(media.stream, media.cam);
   call.answer(media.stream);
   call.on('stream', s => screen.remote(s));
