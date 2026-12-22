@@ -118,6 +118,8 @@ class TourCall{
 // The owner receives it in the SpaceTwinz Calls app (https://markichat.github.io/spacetwinz/call/).
 // Video goes phone to phone, end-to-end encrypted; PeerJS only introduces the two sides.
 // Set the number per tour with PROPERTY.ownerCallNumber, or add ?call=1234567 to the tour link.
+// Our ringing server: wakes an owner's phone when their SpaceTwinz Calls app is closed.
+const RING_URL='https://spacetwinz-ring.vercel.app';
 class TourVideoCall{
   constructor(robot,{space=''}={}){
     this.robot=robot;this.space=space;
@@ -146,15 +148,31 @@ class TourVideoCall{
     if(this.el.hidden)return this.stop();
     let Peer;try{Peer=await this.loadPeer()}catch{return this.finish('No internet connection for calls')}
     this.peer=new Peer({debug:0});
-    this.peer.on('error',e=>this.finish(e.type==='peer-unavailable'?'The owner is offline right now':'Could not connect the call'));
+    // If the owner's app is closed, our ringing server wakes their phone; keep trying for 60 seconds.
+    let rang=false;const deadline=Date.now()+60000;
+    const dial=()=>{
+      if(!this.peer||this.peer.destroyed||this.el.hidden)return;
+      const c=this.call=this.peer.call('spacetwinz-call-'+this.number,this.local,{metadata:{space:this.space,from:'tour',kind:this.voice?'voice':'video'}});
+      c.on('stream',s=>{if(c!==this.call)return;this.live=true;clearTimeout(this.timeout);this.q('.tv-remote').srcObject=s;this.el.className='live';if(this.voice)this.q('.tv-wait b').textContent='Talking with the owner';this.robot?.gesture?.('happy',3);
+        const t0=performance.now();this.tick=setInterval(()=>{const x=Math.floor((performance.now()-t0)/1000);this.status('Live with the owner · '+Math.floor(x/60)+':'+String(x%60).padStart(2,'0'))},1000)});
+      c.on('close',()=>setTimeout(()=>{if(c!==this.call)return;this.finish(this.live?'The owner ended the call':'The owner can\'t answer right now')},400));
+    };
+    this.peer.on('error',async e=>{
+      if(e.type!=='peer-unavailable')return this.finish('Could not connect the call');
+      this.call=null;
+      if(Date.now()>deadline)return this.finish('The owner didn\'t answer. Try WhatsApp instead');
+      if(!rang){
+        rang=true;let ok=false;
+        try{ok=(await fetch(RING_URL+'/api/ring',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({number:this.number,space:this.space,kind:this.voice?'voice':'video'})})).ok}catch{}
+        if(!ok)return this.finish('The owner is offline right now');
+        this.status('Ringing the owner\'s phone…','The owner is opening the app');
+      }
+      setTimeout(dial,4000);
+    });
     this.peer.on('open',()=>{
       if(this.el.hidden)return this.stop();
-      this.call=this.peer.call('spacetwinz-call-'+this.number,this.local,{metadata:{space:this.space,from:'tour',kind:this.voice?'voice':'video'}});
-      this.el.className='ringing';this.status('Ringing…','Waiting for the owner to answer');
-      this.call.on('stream',s=>{this.live=true;clearTimeout(this.timeout);this.q('.tv-remote').srcObject=s;this.el.className='live';if(this.voice)this.q('.tv-wait b').textContent='Talking with the owner';this.robot?.gesture?.('happy',3);
-        const t0=performance.now();this.tick=setInterval(()=>{const x=Math.floor((performance.now()-t0)/1000);this.status('Live with the owner · '+Math.floor(x/60)+':'+String(x%60).padStart(2,'0'))},1000)});
-      this.call.on('close',()=>this.finish(this.live?'The owner ended the call':'The owner can\'t answer right now'));
-      this.timeout=setTimeout(()=>{if(!this.live)this.finish('No answer. Try WhatsApp instead')},45000);
+      this.el.className='ringing';this.status('Ringing…','Waiting for the owner to answer');dial();
+      this.timeout=setTimeout(()=>{if(!this.live)this.finish('No answer. Try WhatsApp instead')},65000);
     });
   }
   stop(){

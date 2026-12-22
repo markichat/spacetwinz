@@ -1,0 +1,11 @@
+{
+  "name": "spacetwinz-ring",
+  "private": true,
+  "type": "module",
+  "description": "SpaceTwinz ringing server: wakes an owner's phone (web push) when a tour visitor calls.",
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "@upstash/redis": "^1.34.0",
+    "web-push": "^3.6.7"
+  }
+}

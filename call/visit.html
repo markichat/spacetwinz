@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b2e33">
 <link rel="icon" href="icon-192.png">
 <title>Video call the owner · SpaceTwinz</title>
-<link rel="stylesheet" href="app.css?v=4">
+<link rel="stylesheet" href="app.css?v=6">
 </head>
 <body>
 <header><img src="icon-192.png" alt=""><div><small>SPACETWINZ</small><h1>Video call the owner</h1></div></header>
@@ -26,7 +26,7 @@
 </section>
 <footer>SpaceTwinz · Matwale Hub · East Africa – Uganda</footer>
 <script type="module">
-import { loadPeer, peerIdFor, cleanNumber, validNumber, formatNumber, getMedia, CallScreen } from './call-core.js?v=4';
+import { loadPeer, peerIdFor, cleanNumber, validNumber, formatNumber, getMedia, CallScreen, RING_URL } from './call-core.js?v=6';
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
 $('num').value = formatNumber(q.get('n') || '');
 let peer = null, call = null, timer = null, live = false;
@@ -46,13 +46,30 @@ $('go').onclick = async () => {
   try {
     const Peer = await loadPeer();
     peer = new Peer({ debug: 0 });
-    peer.on('error', e => finish(e.type === 'peer-unavailable' ? 'The owner is offline right now. Try again later.' : 'Could not connect: ' + (e.type || 'network')));
+    // If the owner's app is closed, ask our ringing server to wake their phone, then keep trying for 60s.
+    let rang = false; const deadline = Date.now() + 60000;
+    const dial = () => {
+      if (!peer || peer.destroyed) return;
+      const c = call = peer.call(peerIdFor(n), media.stream, { metadata: { space: q.get('space') || '', from: 'visit-page' } });
+      c.on('stream', s => { live = true; clearTimeout(timer); screen.remote(s); });
+      // A close right after "owner not online" is just this attempt ending; the retry carries on.
+      c.on('close', () => setTimeout(() => { if (c !== call) return; finish(live ? 'The owner ended the call' : 'The owner couldn\u2019t answer right now'); }, 400));
+    };
+    peer.on('error', async e => {
+      if (e.type !== 'peer-unavailable') return finish('Could not connect: ' + (e.type || 'network'));
+      call = null;
+      if (Date.now() > deadline) return finish('The owner didn\u2019t answer. Please try again later.');
+      if (!rang) {
+        rang = true;
+        let ok = false; try { ok = (await fetch(RING_URL + '/api/ring', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ number: n, space: q.get('space') || '', kind: 'video' }) })).ok; } catch {}
+        if (!ok) return finish('The owner is offline right now. Try again later.');
+        screen.status('Ringing the owner\u2019s phone…');
+      }
+      setTimeout(dial, 4000);
+    });
     peer.on('open', () => {
-      call = peer.call(peerIdFor(n), media.stream, { metadata: { space: q.get('space') || '', from: 'visit-page' } });
-      screen.status('Ringing…');
-      call.on('stream', s => { live = true; clearTimeout(timer); screen.remote(s); });
-      call.on('close', () => finish(live ? 'The owner ended the call' : 'The owner couldn\u2019t answer right now'));
-      timer = setTimeout(() => { if (!live) finish('No answer. Please try again later.'); }, 45000);
+      dial(); screen.status('Ringing…');
+      timer = setTimeout(() => { if (!live) finish('No answer. Please try again later.'); }, 65000);
     });
   } catch (e) { finish(e.message); }
 };

@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>SpaceTwinz Calls</title>
-<link rel="stylesheet" href="app.css?v=4">
+<link rel="stylesheet" href="app.css?v=6">
 </head>
 <body>
 <header><img src="icon-192.png" alt=""><div><small>SPACETWINZ</small><h1>Calls for owners</h1></div></header>
@@ -40,6 +40,7 @@
   <section class="card">
     <div class="status" id="status"><span class="dot"></span><span id="statustext">Offline</span></div>
     <p class="hint" id="statushint" style="margin-top:6px">Tap below and keep this app open to receive calls.</p>
+    <p class="hint" id="pushstate" style="margin-top:6px" hidden></p>
     <div style="margin-top:14px"><button class="wide" id="online" type="button">Go online for calls</button></div>
   </section>
 
@@ -73,7 +74,7 @@
 <footer>SpaceTwinz · Matwale Hub · East Africa – Uganda · Calls are end-to-end encrypted</footer>
 
 <script type="module">
-import { loadPeer, peerIdFor, formatNumber, newNumber, visitLink, getMedia, toast, CallScreen, cleanNumber, validNumber } from './call-core.js?v=4';
+import { loadPeer, peerIdFor, formatNumber, newNumber, visitLink, getMedia, toast, CallScreen, cleanNumber, validNumber, RING_URL } from './call-core.js?v=6';
 const $ = id => document.getElementById(id);
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 
@@ -129,7 +130,7 @@ async function goOnline() {
     peer?.destroy();
     peer = new Peer(peerIdFor(number), { debug: 0 });
     peer.on('open', () => {
-      retry = 0; setStatus('on', 'Online: waiting for visitors', 'Keep this app open. It rings here when a visitor taps “Video call” in your tour.');
+      retry = 0; store.set('st-want-online', '1'); enablePush(); setStatus('on', 'Online: waiting for visitors', 'Keep this app open. It rings here when a visitor taps “Video call” in your tour.');
       $('online').textContent = 'Go offline'; $('online').disabled = false; $('online').className = 'wide soft';
     });
     peer.on('call', call => onIncoming(call));
@@ -153,7 +154,7 @@ async function goOnline() {
   } catch (e) { setStatus('warn', e.message); wantOnline = false; $('online').disabled = false; }
 }
 function goOffline() {
-  wantOnline = false; peer?.destroy(); peer = null; wake?.release?.(); wake = null;
+  wantOnline = false; store.set('st-want-online', '0'); disablePush(); peer?.destroy(); peer = null; wake?.release?.(); wake = null;
   setStatus('', 'Offline', 'Tap below and keep this app open to receive calls.');
   $('online').textContent = 'Go online for calls'; $('online').className = 'wide';
 }
@@ -203,7 +204,7 @@ document.addEventListener('visibilitychange', async () => { if (!document.hidden
 $('saveown').onclick = () => {
   const n = cleanNumber($('own').value);
   if (!validNumber(n)) return toast('Enter a phone number (7 to 12 digits)');
-  number = n; fresh = false; store.set('st-call-number', number); $('number').textContent = formatNumber(number); $('own').value = '';
+  disablePush(); number = n; fresh = false; store.set('st-call-number', number); $('number').textContent = formatNumber(number); $('own').value = '';
   toast('Your call number is now ' + formatNumber(number)); if (wantOnline) goOnline();
 };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(number); toast('Number copied'); } catch { toast('Your number: ' + formatNumber(number)); } };
@@ -223,6 +224,44 @@ if (!standalone && /iphone|ipad|ipod/i.test(navigator.userAgent)) {
 }
 $('install').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('installcard').hidden = true; };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// Calls when the app is closed: this phone signs up with our ringing server, which wakes it with a
+// notification when a visitor calls. Opening the app from that notification connects automatically.
+const b64 = s => { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+function pushNote(text) { $('pushstate').hidden = !text; $('pushstate').textContent = text || ''; }
+async function enablePush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    pushNote(/iphone|ipad|ipod/i.test(navigator.userAgent) ? 'To get calls when the app is closed on iPhone, add it to your Home Screen first.' : 'This browser can’t ring when the app is closed. Keep the app open.'); return;
+  }
+  if (Notification.permission === 'default') { try { await Notification.requestPermission(); } catch {} }
+  if (Notification.permission !== 'granted') { pushNote('Allow notifications to get calls when the app is closed.'); return; }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const { key } = await (await fetch(RING_URL + '/api/vapid')).json();
+    if (!key) throw Error('no key');
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && store.get('st-push-key') !== key) { await sub.unsubscribe(); sub = null; }
+    sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
+    store.set('st-push-key', key);
+    const r = await fetch(RING_URL + '/api/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ number, subscription: sub.toJSON() }) });
+    if (!r.ok) throw Error('save');
+    pushNote('✓ Calls reach this phone even when the app is closed.');
+  } catch { pushNote('Calls only ring while the app is open (closed-app ringing isn’t available right now).'); }
+}
+async function disablePush() {
+  try {
+    const sub = await (await navigator.serviceWorker?.ready)?.pushManager?.getSubscription();
+    if (sub) await fetch(RING_URL + '/api/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ number, subscription: sub.toJSON(), remove: true }) });
+  } catch {}
+  pushNote('');
+}
+// Opened from a call notification, or the owner left it online last time: reconnect straight away.
+const answering = new URLSearchParams(location.search).has('answer');
+if (answering || store.get('st-want-online') === '1') {
+  try { wake = null; } catch {}
+  goOnline(); $('online').disabled = true;
+  if (answering) setStatus('warn', 'Connecting to the visitor…', 'The visitor is waiting. The call appears here in a moment.');
+}
 </script>
 </body>
 </html>
