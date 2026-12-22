@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b2e33">
+<meta name="description" content="SpaceTwinz Calls: receive video calls from visitors in your virtual tour.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>SpaceTwinz Calls</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header><img src="icon-192.png" alt=""><div><small>SPACETWINZ</small><h1>Calls for owners</h1></div></header>
+
+<main id="home">
+  <section class="card" aria-labelledby="numhead">
+    <h2 id="numhead">Your call number</h2>
+    <p>Visitors in your virtual tour use this number to video call you.</p>
+    <div class="number" id="number">…</div>
+    <div class="row"><button class="soft" id="copy" type="button">Copy number</button><button class="soft" id="share" type="button">Share call link</button></div>
+  </section>
+
+  <section class="card">
+    <div class="status" id="status"><span class="dot"></span><span id="statustext">Offline</span></div>
+    <p class="hint" id="statushint" style="margin-top:6px">Tap below and keep this app open to receive calls.</p>
+    <div style="margin-top:14px"><button class="wide" id="online" type="button">Go online for calls</button></div>
+  </section>
+
+  <section class="card" id="installcard" hidden>
+    <h2>Install on this phone</h2>
+    <p id="installtext">Add SpaceTwinz Calls to your home screen so it opens like an app.</p>
+    <button class="wide" id="install" type="button" style="margin-top:12px">Install app</button>
+  </section>
+
+  <section class="card">
+    <label for="space">Name of your space (shown to SpaceTwinz)</label>
+    <input id="space" maxlength="60" placeholder="e.g. Matwale Airbnb" autocomplete="organization">
+  </section>
+</main>
+
+<main id="incoming" hidden>
+  <div class="ringing">
+    <div class="ring" aria-hidden="true">📹</div>
+    <h2>A visitor is calling</h2>
+    <p id="fromtext">From your virtual tour</p>
+    <div class="row" style="width:100%;max-width:360px;margin-top:10px"><button class="decline" id="decline" type="button">Decline</button><button class="accept" id="accept" type="button">Accept</button></div>
+  </div>
+</main>
+
+<section id="call" aria-label="Video call">
+  <video id="remote" autoplay playsinline></video>
+  <video id="local" autoplay playsinline muted></video>
+  <span id="callstatus" aria-live="polite">Connecting…</span>
+  <div id="bar"><button class="soft" id="mute" type="button" aria-pressed="false">Mute</button><button class="soft" id="cam" type="button" aria-pressed="false">Camera off</button><button class="end" id="end" type="button">End</button></div>
+</section>
+<footer>SpaceTwinz · Matwale Hub · East Africa – Uganda · Calls are end-to-end encrypted</footer>
+
+<script type="module">
+import { loadPeer, peerIdFor, formatNumber, newNumber, visitLink, getMedia, toast, CallScreen } from './call-core.js';
+const $ = id => document.getElementById(id);
+const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+
+let number = store.get('st-call-number'), fresh = false;
+if (!number) { number = newNumber(); fresh = true; store.set('st-call-number', number); }
+$('number').textContent = formatNumber(number);
+$('space').value = store.get('st-space-name') || '';
+$('space').oninput = () => store.set('st-space-name', $('space').value.trim());
+
+let peer = null, wantOnline = false, incoming = null, media = null, audio = null, ringTimer = null, wake = null, retry = 0;
+const screen = new CallScreen(() => endCall('Call ended'));
+
+function setStatus(kind, text, hint) {
+  $('status').className = 'status ' + (kind || ''); $('statustext').textContent = text;
+  if (hint !== undefined) $('statushint').textContent = hint;
+}
+function show(view) { $('home').hidden = view !== 'home'; $('incoming').hidden = view !== 'incoming'; }
+
+function ring(on) {
+  clearInterval(ringTimer); navigator.vibrate?.(0);
+  if (!on) return;
+  const beep = () => {
+    navigator.vibrate?.([400, 200, 400]);
+    if (!audio) return;
+    try { for (const [f, t] of [[880, 0], [660, .4]]) { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = f; g.gain.value = .18; o.connect(g).connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + .35); } } catch {}
+  };
+  beep(); ringTimer = setInterval(beep, 1600);
+}
+
+async function goOnline() {
+  wantOnline = true; $('online').disabled = true; setStatus('warn', 'Connecting…');
+  try {
+    const Peer = await loadPeer();
+    peer?.destroy();
+    peer = new Peer(peerIdFor(number), { debug: 0 });
+    peer.on('open', () => {
+      retry = 0; setStatus('on', 'Online: waiting for visitors', 'Keep this app open. It rings here when a visitor taps “Video call” in your tour.');
+      $('online').textContent = 'Go offline'; $('online').disabled = false; $('online').className = 'wide soft';
+    });
+    peer.on('call', call => onIncoming(call));
+    peer.on('disconnected', () => { if (wantOnline) { setStatus('warn', 'Reconnecting…'); try { peer.reconnect(); } catch {} } });
+    peer.on('error', err => {
+      if (err.type === 'unavailable-id') {
+        if (fresh) { number = newNumber(); store.set('st-call-number', number); $('number').textContent = formatNumber(number); return goOnline(); }
+        setStatus('warn', 'This number is open on another phone', 'Close SpaceTwinz Calls on the other phone, then try again.');
+        wantOnline = false; $('online').disabled = false; return;
+      }
+      if (err.type === 'peer-unavailable') return;
+      if (wantOnline && ['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) {
+        setStatus('warn', 'No connection, retrying…'); clearTimeout(goOnline.t); goOnline.t = setTimeout(goOnline, Math.min(30000, 2000 * 2 ** retry++));
+      }
+    });
+  } catch (e) { setStatus('warn', e.message); wantOnline = false; $('online').disabled = false; }
+}
+function goOffline() {
+  wantOnline = false; peer?.destroy(); peer = null; wake?.release?.(); wake = null;
+  setStatus('', 'Offline', 'Tap below and keep this app open to receive calls.');
+  $('online').textContent = 'Go online for calls'; $('online').className = 'wide';
+}
+
+function onIncoming(call) {
+  if (incoming || screen.el.classList.contains('show')) { call.on('open', () => call.close()); setTimeout(() => call.close(), 500); return; }
+  incoming = call; fresh = false;
+  const m = call.metadata || {};
+  $('fromtext').textContent = 'From your virtual tour' + (m.space ? ' of ' + String(m.space).slice(0, 60) : '');
+  show('incoming'); ring(true);
+  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+    navigator.serviceWorker?.ready.then(r => r.showNotification('A visitor is calling', { body: 'Open SpaceTwinz Calls to answer', tag: 'st-call', renotify: true, icon: 'icon-192.png', vibrate: [400, 200, 400] })).catch(() => {});
+  }
+  call.on('close', () => { if (incoming === call && !screen.el.classList.contains('show')) { ring(false); incoming = null; show('home'); toast('Missed call: the visitor hung up'); } else if (screen.el.classList.contains('show')) endCall('The visitor ended the call'); });
+  call.on('error', () => endCall('Call failed'));
+}
+
+async function accept() {
+  const call = incoming; if (!call) return;
+  ring(false); show('home');
+  media = await getMedia();
+  screen.open(media.stream, media.cam);
+  call.answer(media.stream);
+  call.on('stream', s => screen.remote(s));
+  const pc = call.peerConnection;
+  pc && (pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') endCall('Connection lost'); if (pc.connectionState === 'disconnected') screen.status('Connection weak…'); });
+}
+function endCall(msg) {
+  ring(false); const c = incoming; incoming = null;
+  try { c?.close(); } catch {}
+  screen.close(); show('home'); if (msg) toast(msg);
+}
+
+$('accept').onclick = accept;
+$('decline').onclick = () => endCall('Call declined');
+$('online').onclick = async () => {
+  if (wantOnline) return goOffline();
+  audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.();
+  try { if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission(); } catch {}
+  try { wake = await navigator.wakeLock?.request('screen'); } catch {}
+  goOnline();
+};
+document.addEventListener('visibilitychange', async () => { if (!document.hidden && wantOnline && !wake) { try { wake = await navigator.wakeLock?.request('screen'); } catch {} } });
+
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(number); toast('Number copied'); } catch { toast('Your number: ' + formatNumber(number)); } };
+$('share').onclick = async () => {
+  const url = visitLink(number), text = 'Video call me from my SpaceTwinz virtual tour';
+  try { if (navigator.share) return await navigator.share({ title: 'SpaceTwinz Calls', text, url }); } catch { return; }
+  try { await navigator.clipboard.writeText(url); toast('Call link copied'); } catch { toast(url); }
+};
+
+// Install as an app (Android/desktop prompt; iPhone shows how to add to home screen).
+let installEvt = null;
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (!standalone) $('installcard').hidden = false; });
+if (!standalone && /iphone|ipad|ipod/i.test(navigator.userAgent)) {
+  $('installcard').hidden = false; $('install').hidden = true;
+  $('installtext').textContent = 'On iPhone: tap the Share button in Safari, then “Add to Home Screen”.';
+}
+$('install').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('installcard').hidden = true; };
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

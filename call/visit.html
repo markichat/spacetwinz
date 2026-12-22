@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b2e33">
+<link rel="icon" href="icon-192.png">
+<title>Video call the owner · SpaceTwinz</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header><img src="icon-192.png" alt=""><div><small>SPACETWINZ</small><h1>Video call the owner</h1></div></header>
+<main>
+  <section class="card">
+    <label for="num">Owner's call number</label>
+    <input id="num" inputmode="numeric" autocomplete="off" placeholder="e.g. 482 1093" maxlength="9">
+    <p class="hint" style="margin-top:8px" id="msg">Your camera and voice go straight to the owner. The call is end-to-end encrypted.</p>
+    <button class="wide" id="go" type="button" style="margin-top:14px">📹 Start video call</button>
+  </section>
+</main>
+<section id="call" aria-label="Video call">
+  <video id="remote" autoplay playsinline></video>
+  <video id="local" autoplay playsinline muted></video>
+  <span id="callstatus" aria-live="polite">Calling…</span>
+  <div id="bar"><button class="soft" id="mute" type="button" aria-pressed="false">Mute</button><button class="soft" id="cam" type="button" aria-pressed="false">Camera off</button><button class="end" id="end" type="button">End</button></div>
+</section>
+<footer>SpaceTwinz · Matwale Hub · East Africa – Uganda</footer>
+<script type="module">
+import { loadPeer, peerIdFor, cleanNumber, formatNumber, getMedia, CallScreen } from './call-core.js';
+const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
+$('num').value = formatNumber(q.get('n') || '');
+let peer = null, call = null, timer = null, live = false;
+const screen = new CallScreen(() => finish('Call ended'));
+function finish(msg) {
+  clearTimeout(timer); live = false;
+  try { call?.close(); } catch {} call = null;
+  peer?.destroy(); peer = null;
+  screen.close(); $('msg').textContent = msg; $('go').disabled = false;
+}
+$('go').onclick = async () => {
+  const n = cleanNumber($('num').value);
+  if (n.length !== 7) { $('msg').textContent = 'Please enter the 7-digit number.'; $('num').focus(); return; }
+  $('go').disabled = true; $('msg').textContent = 'Starting your camera…';
+  const media = await getMedia();
+  screen.open(media.stream, media.cam); screen.status('Calling ' + formatNumber(n) + '…');
+  try {
+    const Peer = await loadPeer();
+    peer = new Peer({ debug: 0 });
+    peer.on('error', e => finish(e.type === 'peer-unavailable' ? 'The owner is offline right now. Try again later.' : 'Could not connect: ' + (e.type || 'network')));
+    peer.on('open', () => {
+      call = peer.call(peerIdFor(n), media.stream, { metadata: { space: q.get('space') || '', from: 'visit-page' } });
+      screen.status('Ringing…');
+      call.on('stream', s => { live = true; clearTimeout(timer); screen.remote(s); });
+      call.on('close', () => finish(live ? 'The owner ended the call' : 'The owner couldn\u2019t answer right now'));
+      timer = setTimeout(() => { if (!live) finish('No answer. Please try again later.'); }, 45000);
+    });
+  } catch (e) { finish(e.message); }
+};
+</script>
+</body>
+</html>
