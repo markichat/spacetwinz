@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>SpaceTwinz Calls</title>
-<link rel="stylesheet" href="app.css?v=3">
+<link rel="stylesheet" href="app.css?v=4">
 </head>
 <body>
 <header><img src="icon-192.png" alt=""><div><small>SPACETWINZ</small><h1>Calls for owners</h1></div></header>
@@ -73,7 +73,7 @@
 <footer>SpaceTwinz · Matwale Hub · East Africa – Uganda · Calls are end-to-end encrypted</footer>
 
 <script type="module">
-import { loadPeer, peerIdFor, formatNumber, newNumber, visitLink, getMedia, toast, CallScreen, cleanNumber, validNumber } from './call-core.js?v=3';
+import { loadPeer, peerIdFor, formatNumber, newNumber, visitLink, getMedia, toast, CallScreen, cleanNumber, validNumber } from './call-core.js?v=4';
 const $ = id => document.getElementById(id);
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 
@@ -87,20 +87,21 @@ $('space').oninput = () => store.set('st-space-name', $('space').value.trim());
 
 let avail = store.get('st-status') === 'booked' ? 'booked' : 'available', until = store.get('st-until') || '';
 const watchers = new Set();
-const statusMsg = () => ({ type: 'status', status: avail, until: avail === 'booked' ? until : '' });
+const statusMsg = () => ({ type: 'status', status: avail, until: avail === 'booked' ? until : '', busy: !!incoming || screen.el.classList.contains('show'), space: $('space').value.trim().slice(0, 60), at: Date.now() });
+const broadcast = () => { for (const c of watchers) { try { c.send(statusMsg()); } catch {} } };
 function showAvail() {
   $('st-available').setAttribute('aria-pressed', String(avail === 'available')); $('st-booked').setAttribute('aria-pressed', String(avail === 'booked'));
   $('untilbox').hidden = avail !== 'booked'; $('until').value = until;
 }
 function setAvail(v) {
   avail = v; store.set('st-status', v); showAvail();
-  for (const c of watchers) { try { c.send(statusMsg()); } catch {} }
+  broadcast();
   toast(v === 'booked' ? 'Your tour now shows: Booked' : 'Your tour now shows: Available');
 }
 showAvail();
 $('st-available').onclick = () => setAvail('available');
 $('st-booked').onclick = () => setAvail('booked');
-$('until').onchange = () => { until = $('until').value; store.set('st-until', until); for (const c of watchers) { try { c.send(statusMsg()); } catch {} } };
+$('until').onchange = () => { until = $('until').value; store.set('st-until', until); broadcast(); };
 let peer = null, wantOnline = false, incoming = null, media = null, audio = null, ringTimer = null, wake = null, retry = 0;
 const screen = new CallScreen(() => endCall('Call ended'));
 
@@ -162,11 +163,11 @@ function onIncoming(call) {
   incoming = call; fresh = false;
   const m = call.metadata || {};
   $('fromtext').textContent = 'From your virtual tour' + (m.space ? ' of ' + String(m.space).slice(0, 60) : '');
-  show('incoming'); ring(true);
+  show('incoming'); ring(true); broadcast();
   if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
     navigator.serviceWorker?.ready.then(r => r.showNotification('A visitor is calling', { body: 'Open SpaceTwinz Calls to answer', tag: 'st-call', renotify: true, icon: 'icon-192.png', vibrate: [400, 200, 400] })).catch(() => {});
   }
-  call.on('close', () => { if (incoming === call && !screen.el.classList.contains('show')) { ring(false); incoming = null; show('home'); toast('Missed call: the visitor hung up'); } else if (screen.el.classList.contains('show')) endCall('The visitor ended the call'); });
+  call.on('close', () => { if (incoming === call && !screen.el.classList.contains('show')) { ring(false); incoming = null; show('home'); toast('Missed call: the visitor hung up'); broadcast(); } else if (screen.el.classList.contains('show')) endCall('The visitor ended the call'); });
   call.on('error', () => endCall('Call failed'));
 }
 
@@ -183,7 +184,7 @@ async function accept() {
 function endCall(msg) {
   ring(false); const c = incoming; incoming = null;
   try { c?.close(); } catch {}
-  screen.close(); show('home'); if (msg) toast(msg);
+  screen.close(); show('home'); if (msg) toast(msg); broadcast();
 }
 
 $('accept').onclick = accept;

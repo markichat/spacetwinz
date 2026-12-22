@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b2e33">
+<link rel="icon" href="icon-192.png">
+<title>SpaceTwinz Control</title>
+<link rel="stylesheet" href="app.css?v=4">
+<style>
+main.dash{max-width:1100px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.tile{background:var(--panel);border-radius:18px;padding:14px 16px}
+.tile b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.tile span{font-size:13px;color:var(--muted)}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.bar h2{margin:0;flex:1;font-size:18px}
+.bar button{min-height:44px;padding:0 18px;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--muted);font-weight:600;font-size:12px;letter-spacing:.4px;text-transform:uppercase;padding:8px 10px;border-bottom:1px solid #ffffff1a}
+td{padding:12px 10px;border-bottom:1px solid #ffffff12;vertical-align:middle}
+td small{display:block;color:var(--muted);font-size:12px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:14px;padding:3px 10px;font-weight:700;font-size:12px;background:#ffffff14;color:#cfe6e3;white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:#7f9894;font-style:normal}
+.pill.on i{background:var(--green)}.pill.busy i{background:var(--gold)}
+.pill.available{background:#21b36b26;color:#8ff0bd}.pill.booked{background:#e2483d2e;color:#ffb2aa}
+.acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.acts button,.acts a{min-height:34px;padding:0 12px;font-size:13px;border-radius:17px}
+.mono{font-variant-numeric:tabular-nums;font-weight:700;color:#fff}
+.none{color:#ffcf7a}
+dialog{border:0;border-radius:22px;background:var(--panel);color:var(--text);width:min(460px,calc(100vw - 32px));padding:22px}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 12px}
+.field{margin-bottom:12px}
+.note{font-size:13px;color:var(--muted)}
+.dirty{color:var(--gold);font-weight:700}
+@media(max-width:760px){.tiles{grid-template-columns:repeat(2,1fr)}thead{display:none}tr{display:block;background:#ffffff08;border-radius:16px;margin-bottom:10px;padding:6px}td{display:block;border:0;padding:6px 10px}.acts{justify-content:flex-start}}
+</style>
+</head>
+<body>
+<header><img src="icon-192.png" alt=""><div><small>SPACETWINZ</small><h1>Control dashboard</h1></div></header>
+<main class="dash">
+  <div class="tiles" aria-live="polite">
+    <div class="tile"><b id="t-spaces">0</b><span>Spaces</span></div>
+    <div class="tile"><b id="t-online">0</b><span>Owners online</span></div>
+    <div class="tile"><b id="t-available">0</b><span>Available</span></div>
+    <div class="tile"><b id="t-booked">0</b><span>Booked</span></div>
+  </div>
+
+  <section class="card">
+    <div class="bar">
+      <h2>Spaces and owners <span id="dirty" class="dirty" hidden>· unpublished changes</span></h2>
+      <button class="soft" id="add" type="button">+ Add space</button>
+      <button id="publish" type="button">Publish to tours</button>
+    </div>
+    <p class="note" id="pubnote" style="margin:6px 0 10px">Live status updates on its own. Number changes reach tours about 1–2 minutes after you publish.</p>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>Space / tour</th><th>Owner</th><th>Call number</th><th>Owner app</th><th>Right now</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+  </section>
+
+  <section class="card">
+    <h2>Publishing</h2>
+    <p class="note" id="ghstate">To publish, connect your GitHub account once on this device.</p>
+    <details style="margin-top:10px"><summary class="note" style="cursor:pointer">Connect GitHub</summary>
+      <ol class="note" style="padding-left:18px">
+        <li>On github.com go to Settings › Developer settings › Fine-grained tokens › Generate new token.</li>
+        <li>Repository access: <b>Only select repositories › spacetwinz</b>. Permissions: <b>Contents › Read and write</b>.</li>
+        <li>Generate it, then paste it below. It is kept only in this browser.</li>
+      </ol>
+      <div class="row"><input id="token" type="password" autocomplete="off" placeholder="github_pat_…" style="flex:3"><button class="soft" id="savetoken" type="button">Save</button></div>
+      <button class="soft" id="forget" type="button" style="margin-top:8px">Disconnect GitHub on this device</button>
+    </details>
+  </section>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlgtitle">
+  <form method="dialog" id="form">
+    <h2 id="dlgtitle">Space</h2>
+    <div class="field"><label for="f-name">Space name</label><input id="f-name" required maxlength="80"></div>
+    <div class="field"><label for="f-where">Location</label><input id="f-where" maxlength="80" placeholder="e.g. Mukono"></div>
+    <div class="field"><label for="f-tour">Matterport tour link or ID</label><input id="f-tour" required placeholder="https://my.matterport.com/show/?m=…"></div>
+    <div class="field"><label for="f-owner">Owner name (private, stays on this device)</label><input id="f-owner" maxlength="80"></div>
+    <div class="field"><label for="f-number">Owner phone / call number</label><input id="f-number" inputmode="tel" maxlength="16" placeholder="e.g. 0771 405 271"></div>
+    <p class="note" id="f-err" role="alert"></p>
+    <div class="row"><button class="soft" value="cancel" type="button" id="f-cancel">Cancel</button><button value="save" id="f-save">Save</button></div>
+    <button class="decline" type="button" id="f-delete" style="margin-top:10px;width:100%">Remove this space</button>
+  </form>
+</dialog>
+<footer>SpaceTwinz · Matwale Hub · East Africa – Uganda</footer>
+
+<script type="module">
+import { loadPeer, peerIdFor, cleanNumber, validNumber, formatNumber, toast, APP_URL } from './call-core.js?v=4';
+const $ = id => document.getElementById(id);
+const REPO = 'markichat/spacetwinz', FILE = 'call/spaces.json';
+const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const tourIdFrom = v => { const s = String(v || '').trim(); const m = s.match(/[?&]m=([A-Za-z0-9]{6,20})/); return m ? m[1] : (s.match(/^[A-Za-z0-9]{6,20}$/) ? s : ''); };
+
+let spaces = [], owners = JSON.parse(ls.get('st-admin-owners') || '{}'), dirty = ls.get('st-admin-dirty') === '1';
+const live = new Map(); // number -> {state:'online'|'offline'|'checking', status, until, busy, space}
+
+async function load() {
+  const draft = ls.get('st-admin-draft');
+  if (dirty && draft) { spaces = JSON.parse(draft); }
+  else {
+    try { spaces = (await (await fetch('spaces.json?t=' + Date.now(), { cache: 'no-store' })).json()).spaces || []; }
+    catch { spaces = draft ? JSON.parse(draft) : []; }
+  }
+  render(); watchAll();
+}
+function saveDraft() { ls.set('st-admin-draft', JSON.stringify(spaces)); ls.set('st-admin-owners', JSON.stringify(owners)); dirty = true; ls.set('st-admin-dirty', '1'); render(); watchAll(); }
+
+function render() {
+  $('dirty').hidden = !dirty;
+  $('rows').innerHTML = spaces.map((s, i) => {
+    const n = cleanNumber(s.number), L = n ? live.get(n) : null;
+    const app = !n ? '<span class="pill">No number</span>' : !L || L.state === 'checking' ? '<span class="pill"><i></i>Checking…</span>'
+      : L.state === 'online' ? (L.busy ? '<span class="pill busy"><i></i>In a call</span>' : '<span class="pill on"><i></i>Online</span>') : '<span class="pill"><i></i>Offline</span>';
+    const now = L?.state === 'online' ? (L.status === 'booked' ? `<span class="pill booked">Booked${L.until ? ' · until ' + esc(new Date(L.until + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })) : ''}</span>` : '<span class="pill available">Available</span>') : '<span class="note">—</span>';
+    return `<tr>
+      <td><b>${esc(s.name)}</b><small>${esc(s.where || '')} · ${esc(s.tourId)}</small></td>
+      <td>${esc(owners[s.tourId] || '') || '<span class="note">—</span>'}</td>
+      <td>${n ? `<span class="mono">${esc(formatNumber(n))}</span>` : '<span class="none">Not assigned</span>'}</td>
+      <td>${app}</td><td>${now}</td>
+      <td><div class="acts">
+        <button class="soft" type="button" data-edit="${i}">Edit</button>
+        <a class="btn soft" href="https://my.matterport.com/show/?m=${encodeURIComponent(s.tourId)}" target="_blank" rel="noopener">Tour</a>
+        ${n ? `<a class="btn soft" href="visit.html?n=${n}&space=${encodeURIComponent(s.name)}" target="_blank" rel="noopener">Test call</a>` : ''}
+      </div></td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="note">No spaces yet. Tap “Add space”.</td></tr>';
+  document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => edit(+b.dataset.edit));
+  const vals = spaces.map(s => live.get(cleanNumber(s.number))).filter(Boolean);
+  $('t-spaces').textContent = spaces.length;
+  $('t-online').textContent = vals.filter(v => v.state === 'online').length;
+  $('t-available').textContent = vals.filter(v => v.state === 'online' && v.status !== 'booked').length;
+  $('t-booked').textContent = vals.filter(v => v.state === 'online' && v.status === 'booked').length;
+}
+
+// Live watch: connect to each owner's app the same way tours do.
+let peer = null; const conns = new Map();
+async function watchAll() {
+  const Peer = await loadPeer().catch(() => null); if (!Peer) return;
+  if (!peer || peer.destroyed) {
+    peer = new Peer({ debug: 0 });
+    peer.on('error', e => { if (e.type === 'peer-unavailable') { const n = String(e.message || '').match(/spacetwinz-call-(\d+)/)?.[1]; if (n) { live.set(n, { state: 'offline' }); conns.delete(n); render(); } } });
+    peer.on('disconnected', () => { try { peer.reconnect(); } catch {} });
+    await new Promise(r => peer.open ? r() : peer.on('open', r));
+  }
+  const wanted = new Set(spaces.map(s => cleanNumber(s.number)).filter(validNumber));
+  for (const [n, c] of conns) if (!wanted.has(n)) { try { c.close(); } catch {} conns.delete(n); live.delete(n); }
+  for (const n of wanted) {
+    const c0 = conns.get(n); if (c0 && c0.open) continue;
+    if (!live.has(n)) live.set(n, { state: 'checking' });
+    const c = peer.connect(peerIdFor(n), { reliable: true }); conns.set(n, c);
+    c.on('data', d => { if (d?.type === 'status') { live.set(n, { state: 'online', ...d }); render(); } });
+    c.on('close', () => { if (conns.get(n) === c) { conns.delete(n); live.set(n, { state: 'offline' }); render(); } });
+    setTimeout(() => { if (conns.get(n) === c && !c.open) { live.set(n, { state: 'offline' }); conns.delete(n); render(); } }, 9000);
+  }
+  render();
+}
+setInterval(watchAll, 20000); // re-check offline owners
+
+// Add / edit
+let editing = -1;
+function edit(i) {
+  editing = i; const s = spaces[i] || { name: '', where: '', tourId: '', number: '' };
+  $('dlgtitle').textContent = i < 0 ? 'Add a space' : 'Edit space';
+  $('f-name').value = s.name; $('f-where').value = s.where || ''; $('f-tour').value = s.tourId; $('f-owner').value = owners[s.tourId] || ''; $('f-number').value = formatNumber(s.number);
+  $('f-delete').hidden = i < 0; $('f-err').textContent = ''; $('dlg').showModal(); $('f-name').focus();
+}
+$('add').onclick = () => edit(-1);
+$('f-cancel').onclick = () => $('dlg').close();
+$('f-delete').onclick = () => { if (!confirm('Remove “' + spaces[editing].name + '” from the dashboard? Its tour will stop showing the call button after you publish.')) return; delete owners[spaces[editing].tourId]; spaces.splice(editing, 1); $('dlg').close(); saveDraft(); };
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const tourId = tourIdFrom($('f-tour').value), num = cleanNumber($('f-number').value);
+  if (!$('f-name').value.trim()) return $('f-err').textContent = 'Enter the space name.';
+  if (!tourId) return $('f-err').textContent = 'Paste the Matterport link (it contains ?m=…) or the tour ID.';
+  if (num && !validNumber(num)) return $('f-err').textContent = 'The call number should be 7 to 12 digits.';
+  if (spaces.some((s, i) => i !== editing && s.tourId === tourId)) return $('f-err').textContent = 'That tour is already on the list.';
+  const s = { tourId, name: $('f-name').value.trim(), where: $('f-where').value.trim(), number: num };
+  if (editing >= 0 && spaces[editing].tourId !== tourId) delete owners[spaces[editing].tourId];
+  if ($('f-owner').value.trim()) owners[tourId] = $('f-owner').value.trim(); else delete owners[tourId];
+  if (editing < 0) spaces.push(s); else spaces[editing] = s;
+  $('dlg').close(); saveDraft(); toast('Saved. Tap “Publish to tours” to send it live.');
+};
+
+// Publish spaces.json to the website (gh-pages is what the site serves; main keeps a copy).
+const token = () => ls.get('st-admin-gh');
+function ghState() { $('ghstate').textContent = token() ? 'GitHub is connected on this device. “Publish to tours” updates your website.' : 'To publish, connect your GitHub account once on this device.'; }
+$('savetoken').onclick = () => { const t = $('token').value.trim(); if (!/^(github_pat_|ghp_)/.test(t)) return toast('That doesn’t look like a GitHub token'); ls.set('st-admin-gh', t); $('token').value = ''; ghState(); toast('GitHub connected'); };
+$('forget').onclick = () => { ls.del('st-admin-gh'); ghState(); toast('GitHub disconnected'); };
+async function putFile(branch, text) {
+  const h = { Authorization: 'Bearer ' + token(), Accept: 'application/vnd.github+json' };
+  const url = `https://api.github.com/repos/${REPO}/contents/${FILE}`;
+  const cur = await fetch(url + '?ref=' + branch + '&t=' + Date.now(), { headers: h });
+  const sha = cur.ok ? (await cur.json()).sha : undefined;
+  const content = btoa(unescape(encodeURIComponent(text)));
+  const r = await fetch(url, { method: 'PUT', headers: h, body: JSON.stringify({ message: 'Update tour call numbers from the dashboard', content, sha, branch }) });
+  if (!r.ok) throw Error((await r.json().catch(() => ({}))).message || ('GitHub said ' + r.status));
+}
+$('publish').onclick = async () => {
+  if (!token()) { document.querySelector('details').open = true; return toast('Connect GitHub first (below)'); }
+  const text = JSON.stringify({ updated: new Date().toISOString(), spaces }, null, 2) + '\n';
+  $('publish').disabled = true; $('publish').textContent = 'Publishing…';
+  try { await putFile('gh-pages', text); try { await putFile('main', text); } catch {} dirty = false; ls.set('st-admin-dirty', '0'); render(); toast('Published. Tours update within about 2 minutes.'); }
+  catch (e) { toast('Could not publish: ' + e.message); }
+  finally { $('publish').disabled = false; $('publish').textContent = 'Publish to tours'; }
+};
+ghState(); load();
+</script>
+</body>
+</html>
