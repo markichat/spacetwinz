@@ -191,6 +191,9 @@ tick();
    $('start').remove();
    if(P.location)await playAerial({...P.location,name:P.propertyName});
    document.body.classList.add('started');started=true;guide=startGuide(sdk,navigation,contactThought);
+   // Wide view: start fully zoomed out (Matterport's widest is 0.7) and return to it after every move.
+   const WIDE=0.7,widen=async(n=8)=>{for(let i=0;i<n;i++){try{await sdk.Camera.zoomTo(WIDE);return}catch{await new Promise(r=>setTimeout(r,500))}}};
+   widen();try{sdk.Sweep.current.subscribe(sw=>{if(sw?.sid)setTimeout(()=>widen(4),350)})}catch{}
   };
  }catch(error){
   // Basic mode: Matterport only allows the SDK on approved domains (Production Mode). Until then the
