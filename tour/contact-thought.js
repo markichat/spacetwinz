@@ -2,6 +2,53 @@ import {PROPERTY as P} from './property.js';
 import * as THREE from 'three';
 
 // Contact details already supplied in this tour's property settings.
+const GLASS_CSS=`
+#owner-thought.call-fan{position:fixed;inset:auto;width:0;height:0;max-width:none;overflow:visible;background:none;box-shadow:none;border:none;padding:0;margin:0;animation:none;pointer-events:none;backdrop-filter:none;z-index:12}
+#owner-thought.call-fan .fan-title,#owner-thought.call-fan .thought-close{display:none}
+#owner-thought.call-fan .fan-row{display:contents}
+#owner-thought.call-fan .fan-btn{position:absolute;left:-35px;top:-42px;width:70px;height:84px;margin:0;padding:0;box-sizing:border-box;border:none;background:transparent;align-items:center;justify-content:center;gap:4px;opacity:0;animation:none;transform:translate3d(0,0,0) scale(.1) rotate(22deg);pointer-events:none;touch-action:manipulation;transition:transform .28s ease-in,opacity .21s ease-in;transition-delay:calc((2 - var(--i))*28ms)}
+#owner-thought.call-fan.unfold .fan-btn{transform:translate3d(var(--fan-x),var(--fan-y),0) scale(var(--fan-scale,1));opacity:1;pointer-events:auto;transition:transform .51s cubic-bezier(.19,1.4,.33,1),opacity .16s;transition-delay:calc(var(--i)*58ms)}
+#owner-thought.call-fan .fan-ic{flex:none;animation:none}
+#owner-thought.call-fan .fan-lb{box-sizing:border-box;border-radius:999px;white-space:nowrap}
+#owner-thought.call-fan .fan-note:not(:empty){position:absolute;left:var(--note-x);top:var(--note-y);transform:translate(-50%,-50%);width:max-content;max-width:166px;padding:7px 11px;margin:0;background:#ffffffed;border-radius:14px;color:#143432;font:600 12px system-ui;text-align:center}
+#owner-thought.call-fan .fan-btn:hover .fan-ic{transform:scale(1.055)}
+#owner-thought.call-fan .fan-btn:focus-visible .fan-ic{outline:3px solid #fff;box-shadow:0 0 0 6px #096556}
+
+#owner-thought.call-fan .orbit{display:none}
+#owner-thought.call-fan .fan-call{--tint:0,91,98;--rim:121,255,245}
+#owner-thought.call-fan .fan-video{--tint:49,73,171;--rim:181,210,255}
+#owner-thought.call-fan .fan-direct{--tint:7,123,74;--rim:162,255,193}
+#owner-thought.call-fan .fan-btn{gap:4px}
+#owner-thought.call-fan .fan-btn .fan-ic{position:relative;width:58px;height:58px;border-radius:50%;isolation:isolate;overflow:hidden;box-sizing:border-box;
+border:1px solid #fffc;color:#fff;
+-webkit-backdrop-filter:blur(7px) saturate(1.48);backdrop-filter:blur(7px) saturate(1.48);
+background:radial-gradient(circle at 50% 50%,rgba(var(--tint),.58) 0%,rgba(var(--tint),.71) 54%,rgba(var(--rim),.28) 60%,#fff7 63%,#25424460 65%,#fff9 70%,#fff2 72%);
+box-shadow:0 6px 11px #25191136,0 1px 2px #00161e45,inset 1px 2px 2px #ffffffd9,inset -1px -2px 2px #fff9,inset 0 0 0 2px #24454644;
+transition:transform .21s cubic-bezier(.19,1.35,.42,1),filter .22s}
+#owner-thought.call-fan .fan-ic:before,.fan-ic:after{content:"";position:absolute;inset:4px;border-radius:50%;pointer-events:none}
+#owner-thought.call-fan .fan-ic:before{background:radial-gradient(ellipse at 25% 12%,#fff9,transparent 31%),radial-gradient(ellipse at 72% 91%,rgba(var(--rim),.85),transparent 40%),linear-gradient(130deg,#fff3,transparent 43%,#ffffff15);box-shadow:inset 0 1px 3px #fff9,inset 0 -2px 4px #ffffff77,inset 0 0 8px rgba(var(--tint),.65);border:1px solid #fffb}
+#owner-thought.call-fan .fan-ic:after{inset:0;background:conic-gradient(from 294deg,transparent 0deg,#ffff 17deg,transparent 40deg,transparent 82deg,#ffffffaa 110deg,transparent 125deg,transparent 170deg,#ffff 198deg,transparent 220deg,transparent 325deg,#fff9 343deg,transparent);-webkit-mask:radial-gradient(circle,transparent 61%,#000 65%,#000 68%,transparent 70%);mask:radial-gradient(circle,transparent 61%,#000 65%,#000 68%,transparent 70%);transition:transform .52s}
+#owner-thought.call-fan .fan-ic svg{width:25px;height:25px;position:relative;filter:drop-shadow(0 1px 2px rgba(var(--tint),.72))}
+#owner-thought.call-fan .fan-btn:hover .fan-ic:after{transform:rotate(68deg)}
+#owner-thought.call-fan .fan-btn:hover .fan-ic{filter:saturate(1.2) brightness(1.09)}
+#owner-thought.call-fan .fan-btn:active .fan-ic{transform:scale(.91)!important;filter:brightness(.91);transition-duration:.09s}
+#owner-thought.call-fan .fan-lb{color:#0d2829;background:linear-gradient(155deg,#fffef9ed,#f7f6efd1 58%,#fff9);backdrop-filter:blur(13px) saturate(1.35);-webkit-backdrop-filter:blur(13px) saturate(1.35);border:1px solid #fffe;box-shadow:inset 0 1px 1px white,0 2px 6px #17242725;font:700 13px/1.15 system-ui,sans-serif;letter-spacing:-.24px;padding:3px 10px}
+@media(prefers-reduced-motion:reduce){.fan-ic:after{transition:none}}
+
+@media(max-width:620px){body:has(#owner-thought.call-fan:not([hidden])) #availability{visibility:hidden}#availability{max-width:calc(100vw - 175px);font-size:12px}}
+@media(prefers-reduced-motion:reduce){#owner-thought.call-fan .fan-btn,#owner-thought.call-fan .fan-ic,#owner-thought.call-fan .fan-ic:after{transition:none!important}}
+`;
+const glassGlyphs=[
+'<path d="M4 14v-3a8 8 0 1 1 16 0v3M4 12h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 1-2Zm16 0h-2a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-1-2ZM19 19q0 3-7 3"/>',
+'<rect x="2" y="5" width="13" height="14" rx="3"/><path d="m15 10 5.5-3.5q1-.6 1 .6v9.8q0 1.2-1 .6L15 14z"/>',
+'<path fill="currentColor" stroke="none" d="M6.5 2.6c.8-.4 1.6-.1 2 .7l2.1 4.5c.3.6.1 1.2-.3 1.7L8.6 11q1.3 3.2 4.5 4.6l1.6-1.8c.4-.5 1.1-.6 1.7-.3l4.4 2.1c.8.4 1.1 1.1.8 2-1.2 3.1-3.1 4.4-5.8 3.8C9.3 20 4 14.5 2.6 8.2 2 5.6 3.3 3.6 6.5 2.6Z"/>'];
+function paintGlass(element,index){
+ const icon=element.querySelector('.fan-ic');
+ icon.setAttribute('aria-hidden','true');
+ icon.innerHTML='<svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">'+glassGlyphs[index]+'</svg>';
+}
+
+
 export class ContactThought {
   constructor(robot,camera,{propertyName='Matwale Airbnb'}={}){
     this.robot=robot;this.camera=camera;this.open=false;
@@ -28,9 +75,19 @@ export class ContactThought {
         if(m?.name&&P.propertyName==='Virtual tour'){const st=document.getElementById('space-sticker');if(st)st.textContent=m.name;document.title=m.name+' · Meraki';const t=document.getElementById('startTitle');if(t)t.textContent=m.name;this.video.space=m.name}})
       .catch(()=>this.setOwner(P.ownerCallNumber));
     document.body.append(this.el);
-    this.dots=[document.createElement('span'),document.createElement('span')];
-    this.dots.forEach((dot,i)=>{dot.className='thought-dot thought-dot-'+i;dot.hidden=true;dot.setAttribute('aria-hidden','true');document.body.append(dot);});
-    window.addEventListener('keydown',event=>{if(event.key==='Escape')this.hide();});
+    const sheet=document.createElement('style');sheet.textContent=GLASS_CSS;document.head.append(sheet);
+    this.glassButtons=Array.from(this.el.querySelectorAll('.fan-btn'));
+    this.glassButtons.forEach((button,index)=>paintGlass(button,index));
+    document.addEventListener('pointerdown',e=>{if(this.open&&!this.el.contains(e.target)&&!e.target.closest?.('#kio-action,#availability'))this.hide()},true);
+    window.addEventListener('blur',()=>this.hide());
+    this.el.querySelector('.fan-direct').addEventListener('click',()=>setTimeout(()=>this.hide(),0));
+    this.el.addEventListener('keydown',e=>{
+      if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;
+      e.preventDefault();
+      const buttons=this.glassButtons.filter(b=>!b.hidden);
+      if(buttons.length)buttons[(buttons.indexOf(e.target)+buttons.length+(['ArrowDown','ArrowRight'].includes(e.key)?1:-1))%buttons.length].focus()
+    });
+    window.addEventListener('keydown',event=>{if(event.key==='Escape'&&this.open){this.hide();document.getElementById('kio-action')?.focus({preventScroll:true})}});
   }
   setOwner(n){
     n=String(n||'').replace(/\D/g,'').slice(0,12);this.video.number=n;this.availability.setNumber(n);
@@ -43,33 +100,53 @@ export class ContactThought {
     const phone=/^0\d{9}$/.test(n)?'+256'+n.slice(1):/^256\d{9}$/.test(n)?'+'+n:'';
     if(phone){a.href='tel:'+phone;a.removeAttribute('target');a.setAttribute('aria-label','Phone the owner directly');a.querySelector('.fan-ic').textContent='☎'}
     else if(wa){a.href='https://wa.me/'+wa;a.target='_blank';a.setAttribute('aria-label','WhatsApp the owner');a.querySelector('.fan-ic').textContent='↗'}
-    a.hidden=!phone&&!wa;
+    a.hidden=!phone&&!wa;paintGlass(a,2);
   }
-  show(){this.open=true;this.el.hidden=false;this.dots.forEach(dot=>dot.hidden=false);this.robot.gesture('think',1.8);}
-  hide(){this.open=false;this.el.hidden=true;this.dots.forEach(dot=>dot.hidden=true);}
-  toggle(){this.open?this.hide():this.show();}
-  update(active){
+  show(){
+    if(this.open)return;
+    this.open=true;clearTimeout(this.hideTimer);
+    this.el.hidden=false;this.el.inert=false;
+    this.positionFan();
+    this.el.getBoundingClientRect();
+    this.el.classList.add('unfold');
+
+    document.getElementById('kio-action')?.setAttribute('aria-expanded','true');
+  }
+  hide(){
     if(!this.open)return;
-    if(!active){this.el.hidden=true;this.dots.forEach(dot=>dot.hidden=true);return;}
-    const center=this.robot.group.position.clone().add(new THREE.Vector3(0,this.robot.rig.position.y*this.robot.baseScale,0));
-    const point=center.clone().project(this.camera);
-    const visible=point.z>-1&&point.z<1&&Math.abs(point.x)<1.25&&Math.abs(point.y)<1.25;
-    // If Meraki can't be placed in 3D (basic mode), show the buttons beside the corner emoji instead.
-    if(!visible||document.body.classList.contains('basic-mode')){this.el.hidden=false;this.dots.forEach(dot=>dot.hidden=true);this.el.style.left=Math.max(14,innerWidth-this.el.offsetWidth-(innerWidth<500?150:175))+'px';this.el.style.top=(innerWidth<500?70:80)+'px';return;}
-    const x=(point.x+1)*innerWidth/2,y=(1-point.y)*innerHeight/2;
-    const up=new THREE.Vector3(0,1,0).applyQuaternion(this.camera.quaternion);
-    const edge=center.clone().addScaledVector(up,this.robot.group.scale.x).project(this.camera);
-    const radius=Math.max(25,Math.abs(edge.y-point.y)*innerHeight/2);
-    const width=this.el.offsetWidth,height=this.el.offsetHeight,leftSide=x>innerWidth*.48;
-    let left=leftSide?x-radius-width-26:x+radius+26;
-    left=THREE.MathUtils.clamp(left,14,Math.max(14,innerWidth-width-14));
-    const top=THREE.MathUtils.clamp(y-height*.66,82,Math.max(82,innerHeight-height-26));
-    this.el.style.left=left+'px';this.el.style.top=top+'px';
-    const bubbleX=leftSide?left+width-5:left+5,bubbleY=THREE.MathUtils.clamp(y-radius*.18,top+35,top+height-25);
-    const botX=x+(leftSide?-1:1)*radius*.65,botY=y-radius*.25;
-    this.dots.forEach((dot,i)=>{const t=i===0?.36:.74;dot.style.left=(bubbleX+(botX-bubbleX)*t)+'px';dot.style.top=(bubbleY+(botY-bubbleY)*t)+'px';});
+    this.open=false;this.el.classList.remove('unfold');this.el.inert=true;
+    const trigger=document.getElementById('kio-action');
+    trigger?.setAttribute('aria-expanded','false');
+    this.hideTimer=setTimeout(()=>{if(!this.open)this.el.hidden=true},matchMedia('(prefers-reduced-motion: reduce)').matches?0:360);
+  }
+  toggle(){this.open?this.hide():this.show()}
+  update(active){if(!active){if(this.open)this.hide();return}if(this.open)this.positionFan()}
+  positionFan(){
+    const rect=document.getElementById('kio-action')?.getBoundingClientRect();
+    const small=innerWidth<500;
+    const x=rect?.width?rect.left+rect.width/2:innerWidth-(small?82:100);
+    const y=rect?.height?rect.top+rect.height/2:(small?99:110);
+    const left=x>innerWidth/2,down=y<innerHeight/2;
+    const horiz=left?-1:1,vert=down?1:-1;
+    const scale=Math.min(1,Math.max(x,innerWidth-x)/184,Math.max(y,innerHeight-y)/198);
+    const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+    const screen=(x,y)=>[clamp(x,39,innerWidth-39),clamp(y,47,innerHeight-47)];
+    const d=small?137:148;
+    const layout=[[1,.05],[.72,.73],[.02,1.05]];
+    const prev=this.lastFrame,nowKey=[Math.round(x),Math.round(y),innerWidth,innerHeight].join(':');
+    if(prev===nowKey)return;
+    this.lastFrame=nowKey;
+    this.el.style.left=Math.round(x)+'px';this.el.style.top=Math.round(y)+'px';
+    this.el.style.setProperty('--fan-scale',scale);
+    this.glassButtons.forEach((btn,i)=>{
+      const [u,v]=layout[i], [tx,ty]=screen(x+horiz*u*d*scale,y+vert*v*d*scale);
+      btn.style.setProperty('--fan-x',(tx-x)+'px');btn.style.setProperty('--fan-y',(ty-y)+'px')
+    });
+    const [nx,ny]=screen(clamp(x+horiz*70,90,innerWidth-90),y+vert*90);
+    this.el.style.setProperty('--note-x',(nx-x)+'px');this.el.style.setProperty('--note-y',(ny-y)+'px');
   }
 }
+
 
 // In-tour call: the visitor talks through the browser and the owner's phone rings as a normal call.
 // Real calls go through Twilio via the Meraki brain (outputs/meraki-brain, /voice/token).
