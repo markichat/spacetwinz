@@ -65,3 +65,6 @@
 .aerial-pin.arrive{transform:scale(1.4)}
 @keyframes aerialPulse{0%{box-shadow:0 0 0 0 #18c6c9aa}100%{box-shadow:0 0 0 26px #18c6c900}}
 @media (prefers-reduced-motion: reduce){.aerial-pin{animation:none}#aerial.leaving{transform:none;filter:none}}
+
+/* Basic mode (no Matterport SDK on this domain yet): hide controls that need the SDK */
+body.basic-mode #footsteps,body.basic-mode #walk-blur{display:none!important}
