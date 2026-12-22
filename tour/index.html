@@ -34,6 +34,7 @@ import * as THREE from 'three';
 import { Robot } from './robot.js';
 import { KioInteraction } from './kio-interaction.js';
 import { ContactThought } from './contact-thought.js?v=12';
+import { addShareButton } from './share-tour.js?v=1';
 
 import { TourNavigation } from './navigation.js';
 import { playAerial } from './navigation.js';
@@ -83,6 +84,7 @@ const rimL = new THREE.DirectionalLight(0xffb070, 0.8); rimL.position.set(-2, 1,
 
 const robot = new Robot(AMANI_HEIGHT, P.amaniStyle || 'solid');
 robot.group.visible = false; scene.add(robot.group);
+addShareButton();
 const contactThought = new ContactThought(robot,camera,{propertyName:P.propertyName});
 // The brain sends a mood with each answer; show it on Meraki's face and body.
 const MOOD_GESTURE={happy:'happy',thinking:'think',excited:'excited',sorry:'shrug'};
