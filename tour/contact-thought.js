@@ -119,7 +119,7 @@ class TourCall{
 // Video goes phone to phone, end-to-end encrypted; PeerJS only introduces the two sides.
 // Set the number per tour with PROPERTY.ownerCallNumber, or add ?call=1234567 to the tour link.
 // Our ringing server: wakes an owner's phone when their SpaceTwinz Calls app is closed.
-const RING_URL='https://spacetwinz-ring.vercel.app';
+const RING_URL='https://spacetwinz-ring.matwalehub.workers.dev';
 class TourVideoCall{
   constructor(robot,{space=''}={}){
     this.robot=robot;this.space=space;

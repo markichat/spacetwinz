@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b2e33">
 <link rel="icon" href="icon-192.png">
 <title>Video call the owner · SpaceTwinz</title>
-<link rel="stylesheet" href="app.css?v=6">
+<link rel="stylesheet" href="app.css?v=7">
 </head>
 <body>
 <header><img src="icon-192.png" alt=""><div><small>SPACETWINZ</small><h1>Video call the owner</h1></div></header>
@@ -26,7 +26,7 @@
 </section>
 <footer>SpaceTwinz · Matwale Hub · East Africa – Uganda</footer>
 <script type="module">
-import { loadPeer, peerIdFor, cleanNumber, validNumber, formatNumber, getMedia, CallScreen, RING_URL } from './call-core.js?v=6';
+import { loadPeer, peerIdFor, cleanNumber, validNumber, formatNumber, getMedia, CallScreen, RING_URL } from './call-core.js?v=7';
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
 $('num').value = formatNumber(q.get('n') || '');
 let peer = null, call = null, timer = null, live = false;

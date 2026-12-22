@@ -10,7 +10,7 @@ export const validNumber = n => { const d = cleanNumber(n); return d.length >= 7
 export const formatNumber = n => { const d = cleanNumber(n); if (d.length === 7) return d.slice(0, 3) + ' ' + d.slice(3); if (d.length === 10) return d.slice(0, 4) + ' ' + d.slice(4, 7) + ' ' + d.slice(7); return d; };
 export const newNumber = () => String(2000000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 8000000));
 // Our ringing server (wakes an owner's phone when the app is closed).
-export const RING_URL = 'https://spacetwinz-ring.vercel.app';
+export const RING_URL = 'https://spacetwinz-ring.matwalehub.workers.dev';
 export const visitLink = n => APP_URL + 'visit.html?n=' + cleanNumber(n);
 
 let loading;
