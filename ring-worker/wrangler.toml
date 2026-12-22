@@ -1,0 +1,4 @@
+name = "spacetwinz-ring"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+# Create a KV namespace called "spacetwinz-ring" in the Cloudflare dashboard and bind it here as RING.
