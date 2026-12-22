@@ -10,6 +10,7 @@ class CallMessagingService : FirebaseMessagingService() {
     }
     override fun onMessageReceived(message: RemoteMessage) {
         val d = message.data
+        if (d["type"] == "msg") { MessageNotifier.show(this, d["title"] ?: "New message", d["body"] ?: "", d["convo"] ?: ""); return }
         if (d["type"] != "call") return
         CallNotifier.show(this, d["kind"] ?: "video", d["space"] ?: "")
     }

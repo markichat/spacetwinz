@@ -7,4 +7,5 @@ object Config {
     const val KEY_TOKEN = "fcm_token"
     const val CHANNEL_CALLS = "calls"
     const val CALL_NOTIFICATION_ID = 4711
+    const val CHANNEL_MESSAGES = "messages"
 }

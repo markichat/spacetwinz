@@ -10,12 +10,21 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>SpaceTwinz Calls</title>
-<link rel="stylesheet" href="app.css?v=10">
+<link rel="stylesheet" href="app.css?v=11">
 </head>
 <body>
 <header><img src="icon-192.png" alt=""><div><small>SPACETWINZ</small><h1>Calls for owners</h1></div></header>
 
 <main id="home">
+  <section class="card" aria-labelledby="inhead" id="inboxcard">
+    <h2 id="inhead">Messages &amp; bookings <span class="badge" id="inbadge" hidden></span></h2>
+    <p id="innote">Texts and booking requests from visitors in your tour appear here.</p>
+    <ul class="inbox" id="inbox"></ul>
+    <div id="linkbox" hidden style="margin-top:12px">
+      <p class="hint" style="margin-bottom:10px">This number’s messages are linked to another phone. On that phone open SpaceTwinz Calls, tap <b>Link another phone</b>, then type the 6-digit code here.</p>
+      <div class="row"><input id="paircode" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="flex:2"><button class="soft" id="pairjoin" type="button">Link</button></div>
+    </div>
+  </section>
   <section class="card" aria-labelledby="numhead">
     <h2 id="numhead">Your call number</h2>
     <p>Visitors in your virtual tour use this number to video call you.</p>
@@ -24,6 +33,10 @@
     <details style="margin-top:12px"><summary class="hint" style="cursor:pointer">Use my phone number instead</summary>
       <label for="own" style="margin-top:10px">Your phone number</label>
       <div class="row"><input id="own" inputmode="tel" maxlength="16" placeholder="e.g. 0771 405 271" style="flex:2"><button class="soft" id="saveown" type="button">Save</button></div>
+    </details>
+    <details style="margin-top:8px" id="pairdetails"><summary class="hint" style="cursor:pointer">Link another phone (to read messages there too)</summary>
+      <p class="hint" style="margin:10px 0">On your other phone, open SpaceTwinz Calls with the same number, then type this code under <b>Messages &amp; bookings</b>. It works for 10 minutes.</p>
+      <div class="number" id="paircodeshow" style="font-size:32px">······</div>
     </details>
   </section>
 
@@ -57,6 +70,21 @@
   </section>
 </main>
 
+<main id="thread" hidden>
+  <div class="thead"><button class="soft back" id="tback" type="button" aria-label="Back to messages">‹</button><div><h2 id="tname">Visitor</h2><p id="tspace"></p></div></div>
+  <div class="row" id="tcontact" hidden><a class="btn soft" id="tcall" href="#">📞 Call</a><a class="btn soft" id="twa" href="#" target="_blank" rel="noopener">WhatsApp</a></div>
+  <div class="card bookcard" id="tbook" hidden>
+    <h2>📅 Booking request</h2><p id="tbookwhen"></p><p id="tbookstate" class="bstate"></p>
+    <div id="tbookact">
+      <label class="check"><input type="checkbox" id="tmark" checked> <span id="tmarktext">Show my tour as Booked for these dates</span></label>
+      <div class="row" style="margin-top:10px"><button class="decline" id="tdecline" type="button">Decline</button><button class="accept" id="taccept" type="button">Accept</button></div>
+    </div>
+  </div>
+  <div class="msgs" id="tmsgs" aria-live="polite"></div>
+  <form class="reply" id="treply"><textarea id="ttext" rows="1" maxlength="1000" placeholder="Reply to the visitor…" aria-label="Reply"></textarea><button type="submit" aria-label="Send reply">Send</button></form>
+  <button class="soft wide" id="tdelete" type="button" style="min-height:44px;font-size:14px">Delete this conversation</button>
+</main>
+
 <main id="incoming" hidden>
   <div class="ringing">
     <div class="ring" aria-hidden="true">📹</div>
@@ -75,7 +103,7 @@
 <footer>SpaceTwinz · Matwale Hub · East Africa – Uganda · Calls are end-to-end encrypted</footer>
 
 <script type="module">
-import { loadPeer, peerIdFor, formatNumber, newNumber, visitLink, getMedia, toast, CallScreen, cleanNumber, validNumber, RING_URL } from './call-core.js?v=10';
+import { loadPeer, peerIdFor, formatNumber, newNumber, visitLink, getMedia, toast, CallScreen, cleanNumber, validNumber, RING_URL } from './call-core.js?v=11';
 const $ = id => document.getElementById(id);
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 
@@ -97,13 +125,13 @@ function showAvail() {
 }
 function setAvail(v) {
   avail = v; store.set('st-status', v); showAvail();
-  broadcast();
+  broadcast(); saveStatus();
   toast(v === 'booked' ? 'Your tour now shows: Booked' : 'Your tour now shows: Available');
 }
 showAvail();
 $('st-available').onclick = () => setAvail('available');
 $('st-booked').onclick = () => setAvail('booked');
-$('until').onchange = () => { until = $('until').value; store.set('st-until', until); broadcast(); };
+$('until').onchange = () => { until = $('until').value; store.set('st-until', until); broadcast(); saveStatus(); };
 let peer = null, wantOnline = false, incoming = null, media = null, audio = null, ringTimer = null, wake = null, retry = 0;
 const screen = new CallScreen(() => endCall('Call ended'));
 
@@ -111,7 +139,8 @@ function setStatus(kind, text, hint) {
   $('status').className = 'status ' + (kind || ''); $('statustext').textContent = text;
   if (hint !== undefined) $('statushint').textContent = hint;
 }
-function show(view) { $('home').hidden = view !== 'home'; $('incoming').hidden = view !== 'incoming'; }
+const back = () => show(openConvo ? 'thread' : 'home');
+function show(view) { $('home').hidden = view !== 'home'; $('incoming').hidden = view !== 'incoming'; $('thread').hidden = view !== 'thread'; }
 
 function ring(on) {
   clearInterval(ringTimer); navigator.vibrate?.(0);
@@ -171,13 +200,13 @@ function onIncoming(call) {
   if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
     navigator.serviceWorker?.ready.then(r => r.showNotification('A visitor is calling', { body: 'Open SpaceTwinz Calls to answer', tag: 'st-call', renotify: true, icon: 'icon-192.png', vibrate: [400, 200, 400] })).catch(() => {});
   }
-  call.on('close', () => { if (incoming === call && !screen.el.classList.contains('show')) { ring(false); incoming = null; show('home'); toast('Missed call: the visitor hung up'); broadcast(); } else if (screen.el.classList.contains('show')) endCall('The visitor ended the call'); });
+  call.on('close', () => { if (incoming === call && !screen.el.classList.contains('show')) { ring(false); incoming = null; back(); toast('Missed call: the visitor hung up'); broadcast(); } else if (screen.el.classList.contains('show')) endCall('The visitor ended the call'); });
   call.on('error', () => endCall('Call failed'));
 }
 
 async function accept() {
   const call = incoming; if (!call) return;
-  ring(false); show('home');
+  ring(false); back();
   if (call.metadata?.kind === 'voice') { try { media = { stream: await navigator.mediaDevices.getUserMedia({ audio: true }), cam: false }; } catch { media = await getMedia(); media.stream.getVideoTracks().forEach(t => t.enabled = false); media.cam = false; } }
   else media = await getMedia();
   screen.open(media.stream, media.cam);
@@ -189,7 +218,7 @@ async function accept() {
 function endCall(msg) {
   ring(false); const c = incoming; incoming = null;
   try { c?.close(); } catch {}
-  screen.close(); show('home'); if (msg) toast(msg); broadcast();
+  screen.close(); back(); if (msg) toast(msg); broadcast();
 }
 
 $('accept').onclick = accept;
@@ -219,6 +248,7 @@ $('saveown').onclick = () => {
   if (!validNumber(n)) return toast('Enter a phone number (7 to 12 digits)');
   disablePush(); number = n; fresh = false; store.set('st-call-number', number); $('number').textContent = formatNumber(number); $('own').value = '';
   toast('Your call number is now ' + formatNumber(number)); if (wantOnline) goOnline();
+  owner = false; $('inbox').innerHTML = ''; claim().then(ok => ok && loadInbox());
 };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(number); toast('Number copied'); } catch { toast('Your number: ' + formatNumber(number)); } };
 $('share').onclick = async () => {
@@ -292,6 +322,119 @@ async function disablePush() {
   } catch {}
   pushNote('');
 }
+// ---- Messages & bookings: visitors text or request a booking from the tour; kept by our server ----
+// Only phones holding this number's owner key can read them. The first phone claims the number;
+// other phones join with a 6-digit code from "Link another phone".
+const api = async (path, body) => {
+  const r = await fetch(RING_URL + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ number, key: ownerKey(), ...body }) });
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(Error(d.error || 'Failed'), { code: r.status }); return d;
+};
+const ownerKey = () => {
+  let k = store.get('st-owner-key:' + number);
+  if (!k) { k = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); store.set('st-owner-key:' + number, k); }
+  return k;
+};
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const niceDate = d => { const x = new Date(d + 'T00:00:00'); return isNaN(x) ? d : x.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }); };
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'now' : m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' h' : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); };
+let owner = false, openConvo = null, thread = null, inboxTimer = null;
+async function claim() {
+  try { await api('/api/owner'); owner = true; $('linkbox').hidden = true; $('pairdetails').hidden = false; return true; }
+  catch (e) {
+    owner = false;
+    if (e.code === 403) { $('linkbox').hidden = false; $('pairdetails').hidden = true; $('innote').textContent = 'Messages for this number are linked to another phone.'; }
+    return false;
+  }
+}
+async function saveStatus() { if (owner || await claim()) api('/api/status', { status: avail, until: avail === 'booked' ? until : '' }).catch(() => {}); }
+async function loadInbox() {
+  clearTimeout(inboxTimer);
+  if (!owner && !(await claim())) return;
+  try {
+    const { inbox } = await api('/api/inbox');
+    const unread = inbox.reduce((n, x) => n + (x.unread ? 1 : 0), 0);
+    $('inbadge').hidden = !unread; $('inbadge').textContent = unread + ' new';
+    $('innote').textContent = inbox.length ? '' : 'Texts and booking requests from visitors in your tour appear here.'; $('innote').hidden = !!inbox.length;
+    $('inbox').innerHTML = inbox.slice(0, 30).map(x => `<li><button type="button" data-c="${esc(x.convo)}" class="${x.unread ? 'unread' : ''}">
+      <span class="who">${x.booking ? '📅 ' : ''}${esc(x.name || 'Visitor')}${x.space ? ' <i>· ' + esc(x.space) + '</i>' : ''}</span>
+      <span class="when">${ago(x.at)}</span>
+      <span class="last">${x.booking === 'pending' ? '<b class="pend">Booking request</b> ' : x.booking === 'accepted' ? '<b class="ok">Booking confirmed</b> ' : ''}${x.from === 'owner' ? 'You: ' : ''}${esc(x.last)}</span></button></li>`).join('');
+    $('inbox').querySelectorAll('button').forEach(b => b.onclick = () => openThread(b.dataset.c));
+    document.title = unread ? `(${unread}) SpaceTwinz Calls` : 'SpaceTwinz Calls';
+  } catch {}
+  if (!document.hidden) inboxTimer = setTimeout(() => openConvo ? refreshThread() : loadInbox(), openConvo ? 4000 : 8000);
+}
+function phoneLink(c) {
+  const d = String(c || '').replace(/\D/g, ''); if (d.length < 9) return null;
+  const intl = /^0\d{9}$/.test(d) ? '256' + d.slice(1) : d;
+  return { tel: 'tel:+' + intl, wa: 'https://wa.me/' + intl };
+}
+function drawThread() {
+  const t = thread; if (!t) return;
+  $('tname').textContent = t.name || 'Visitor'; $('tspace').textContent = [t.space, t.contact].filter(Boolean).join(' · ');
+  const pl = phoneLink(t.contact); $('tcontact').hidden = !pl; if (pl) { $('tcall').href = pl.tel; $('twa').href = pl.wa; }
+  const b = t.booking; $('tbook').hidden = !b;
+  if (b) {
+    $('tbookwhen').textContent = niceDate(b.from) + (b.to ? ' → ' + niceDate(b.to) : '') + (b.guests ? ' · ' + b.guests + ' guest' + (b.guests > 1 ? 's' : '') : '');
+    $('tbookstate').textContent = b.state === 'accepted' ? '✓ You accepted this booking' : b.state === 'declined' ? '✕ You declined this booking' : 'Waiting for your answer';
+    $('tbookstate').className = 'bstate ' + b.state; $('tbookact').hidden = b.state !== 'pending';
+    $('tmarktext').textContent = 'Show my tour as Booked' + (b.to ? ' until ' + niceDate(b.to) : b.from ? ' from ' + niceDate(b.from) : '');
+  }
+  const box = $('tmsgs'), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  box.innerHTML = t.msgs.map(m => `<div class="m ${m.from === 'owner' ? 'me' : 'them'}${m.system ? ' sys' : ''}">${m.booking ? '<b>📅 Booking request</b><br>' + esc(niceDate(m.booking.from)) + (m.booking.to ? ' → ' + esc(niceDate(m.booking.to)) : '') + (m.booking.guests ? ' · ' + m.booking.guests + ' guests' : '') + (m.text ? '<br>' : '') : ''}${esc(m.text)}<small>${new Date(m.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></div>`).join('');
+  if (atEnd || !drawThread.done) box.scrollTop = box.scrollHeight; drawThread.done = true;
+}
+async function openThread(c) {
+  openConvo = c; thread = null; drawThread.done = false; show('thread'); $('tmsgs').innerHTML = '<p class="hint">Loading…</p>'; $('tbook').hidden = true; $('tcontact').hidden = true;
+  try { thread = (await api('/api/open', { convo: c })).thread; drawThread(); }
+  catch (e) { toast(e.code === 404 ? 'That conversation was deleted' : 'Couldn’t open the conversation'); return closeThread(); }
+  history.replaceState(null, '', location.pathname); loadInbox();
+}
+async function refreshThread() {
+  if (!openConvo) return loadInbox();
+  try { const d = await api('/api/open', { convo: openConvo }); if (JSON.stringify(d.thread.msgs) !== JSON.stringify(thread?.msgs) || d.thread.booking?.state !== thread?.booking?.state) { thread = d.thread; drawThread(); } } catch {}
+  clearTimeout(inboxTimer); if (!document.hidden && openConvo) inboxTimer = setTimeout(refreshThread, 4000);
+}
+function closeThread() { openConvo = null; thread = null; show('home'); loadInbox(); }
+$('tback').onclick = closeThread;
+$('ttext').addEventListener('input', e => { e.target.style.height = 'auto'; e.target.style.height = Math.min(120, e.target.scrollHeight) + 'px'; });
+$('treply').onsubmit = async e => {
+  e.preventDefault(); const text = $('ttext').value.trim(); if (!text || !openConvo) return;
+  const btn = e.target.querySelector('button'); btn.disabled = true;
+  try { thread = (await api('/api/reply', { convo: openConvo, text })).thread; $('ttext').value = ''; $('ttext').style.height = 'auto'; drawThread.done = false; drawThread(); }
+  catch { toast('Couldn’t send. Check your internet.'); }
+  btn.disabled = false;
+};
+async function decide(decision) {
+  const b = thread?.booking; if (!b) return;
+  try {
+    thread = (await api('/api/decide', { convo: openConvo, decision })).thread; drawThread();
+    if (decision === 'accepted' && $('tmark').checked) { until = b.to || b.from; store.set('st-until', until); setAvail('booked'); }
+    toast(decision === 'accepted' ? 'Booking accepted. The visitor sees it now.' : 'Booking declined');
+  } catch { toast('Couldn’t save. Check your internet.'); }
+}
+$('taccept').onclick = () => decide('accepted');
+$('tdecline').onclick = () => decide('declined');
+$('tdelete').onclick = async () => {
+  if (!openConvo || !confirm('Delete this conversation? This can’t be undone.')) return;
+  try { await api('/api/delete', { convo: openConvo }); toast('Conversation deleted'); closeThread(); } catch { toast('Couldn’t delete. Check your internet.'); }
+};
+$('pairdetails').addEventListener('toggle', async () => {
+  if (!$('pairdetails').open) return; $('paircodeshow').textContent = '······';
+  try { const { code } = await api('/api/pair'); $('paircodeshow').textContent = code.slice(0, 3) + ' ' + code.slice(3); } catch { $('paircodeshow').textContent = 'Try again'; }
+});
+$('pairjoin').onclick = async () => {
+  const code = $('paircode').value.replace(/\D/g, ''); if (code.length !== 6) return toast('Type the 6-digit code');
+  try {
+    const r = await fetch(RING_URL + '/api/pair-join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ number, code }) });
+    const d = await r.json(); if (!r.ok) throw Error(d.error);
+    store.set('st-owner-key:' + number, d.key); $('paircode').value = ''; toast('This phone is linked'); $('innote').textContent = ''; owner = false; loadInbox();
+  } catch (e) { toast(e.message || 'Wrong or expired code'); }
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden) (openConvo ? refreshThread : loadInbox)(); });
+const startConvo = new URLSearchParams(location.search).get('convo');
+claim().then(ok => { if (!ok) return; if (startConvo && /^[a-z0-9]{16,40}$/.test(startConvo)) openThread(startConvo); else loadInbox(); saveStatus(); });
+
 // Opened from a call notification, or the owner left it online last time: reconnect straight away.
 const answering = new URLSearchParams(location.search).has('answer');
 if (answering || store.get('st-want-online') === '1') {

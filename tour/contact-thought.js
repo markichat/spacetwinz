@@ -18,6 +18,9 @@ const GLASS_CSS=`
 #owner-thought.call-fan .fan-call{--tint:0,91,98;--rim:121,255,245}
 #owner-thought.call-fan .fan-video{--tint:49,73,171;--rim:181,210,255}
 #owner-thought.call-fan .fan-direct{--tint:7,123,74;--rim:162,255,193}
+#owner-thought.call-fan .fan-text{--tint:110,62,170;--rim:226,200,255}
+#owner-thought.call-fan .fan-book{--tint:176,92,14;--rim:255,214,160}
+#owner-thought.call-fan .fan-btn .fan-dot{position:absolute;top:2px;right:8px;width:13px;height:13px;border-radius:50%;background:#e2483d;border:2px solid #fff;z-index:2}
 #owner-thought.call-fan .fan-btn{gap:4px}
 #owner-thought.call-fan .fan-btn .fan-ic{position:relative;width:58px;height:58px;border-radius:50%;isolation:isolate;overflow:hidden;box-sizing:border-box;
 border:1px solid #fffc;color:#fff;
@@ -41,7 +44,9 @@ transition:transform .21s cubic-bezier(.19,1.35,.42,1),filter .22s}
 const glassGlyphs=[
 '<path d="M4 14v-3a8 8 0 1 1 16 0v3M4 12h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 1-2Zm16 0h-2a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-1-2ZM19 19q0 3-7 3"/>',
 '<rect x="2" y="5" width="13" height="14" rx="3"/><path d="m15 10 5.5-3.5q1-.6 1 .6v9.8q0 1.2-1 .6L15 14z"/>',
-'<path fill="currentColor" stroke="none" d="M6.5 2.6c.8-.4 1.6-.1 2 .7l2.1 4.5c.3.6.1 1.2-.3 1.7L8.6 11q1.3 3.2 4.5 4.6l1.6-1.8c.4-.5 1.1-.6 1.7-.3l4.4 2.1c.8.4 1.1 1.1.8 2-1.2 3.1-3.1 4.4-5.8 3.8C9.3 20 4 14.5 2.6 8.2 2 5.6 3.3 3.6 6.5 2.6Z"/>'];
+'<path fill="currentColor" stroke="none" d="M6.5 2.6c.8-.4 1.6-.1 2 .7l2.1 4.5c.3.6.1 1.2-.3 1.7L8.6 11q1.3 3.2 4.5 4.6l1.6-1.8c.4-.5 1.1-.6 1.7-.3l4.4 2.1c.8.4 1.1 1.1.8 2-1.2 3.1-3.1 4.4-5.8 3.8C9.3 20 4 14.5 2.6 8.2 2 5.6 3.3 3.6 6.5 2.6Z"/>',
+'<path d="M20 12.5a7.5 7 0 0 1-10.6 6.4L4 20.5l1.7-4.2A7 7 0 0 1 4.5 12.5 7.75 7 0 0 1 20 12.5Z"/><path d="M8.6 12.6h.01M12.3 12.6h.01M16 12.6h.01" stroke-width="2.8"/>',
+'<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 14.8l2 2 4-4"/>'];
 function paintGlass(element,index){
  const icon=element.querySelector('.fan-ic');
  icon.setAttribute('aria-hidden','true');
@@ -60,19 +65,26 @@ export class ContactThought {
       +'<button type="button" class="fan-btn fan-call" style="--i:0"><span class="fan-ic" aria-hidden="true">📞</span><span class="fan-lb">Call</span></button>'
       +'<button type="button" class="fan-btn fan-video" style="--i:1"><span class="fan-ic" aria-hidden="true">📹</span><span class="fan-lb">Video</span></button>'
       +'<a class="fan-btn fan-direct" style="--i:2" target="_blank" rel="noopener noreferrer"><span class="fan-ic" aria-hidden="true">↗</span><span class="fan-lb">Direct</span></a>'
+      +'<button type="button" class="fan-btn fan-text" style="--i:3"><span class="fan-ic" aria-hidden="true">💬</span><span class="fan-lb">Text</span></button>'
+      +'<button type="button" class="fan-btn fan-book" style="--i:4"><span class="fan-ic" aria-hidden="true">📅</span><span class="fan-lb">Book</span></button>'
       +'</div><p class="fan-note" aria-live="polite"></p>';
     this.el.querySelector('.thought-close').onclick=()=>this.hide();
     this.video=new TourVideoCall(this.robot,{space:propertyName});
     this.el.querySelector('.fan-call').onclick=()=>{this.hide();this.video.start({voice:true})};
     this.el.querySelector('.fan-video').onclick=()=>{this.hide();this.video.start()};
+    this.chat=new TourChat({space:propertyName});
+    this.el.querySelector('.fan-text').onclick=()=>{this.hide();this.chat.open('text')};
+    this.el.querySelector('.fan-book').onclick=()=>{this.hide();this.chat.open('book')};
+    this.chat.onUnread=on=>{const b=this.el.querySelector('.fan-text');let d=b.querySelector('.fan-dot');if(on&&!d){d=document.createElement('span');d.className='fan-dot';d.setAttribute('aria-label','New reply');b.append(d)}else if(!on)d?.remove()};
     this.setDirect('');
     this.availability=new TourAvailability(()=>this.show());
+    this.chat.availability=this.availability;
     // Which owner to dial: ?call=… in the link, else the dashboard's published list, else property.js.
     const fromLink=String(new URLSearchParams(location.search).get('call')||'').replace(/\D/g,'');
     if(fromLink)this.setOwner(fromLink);
     else fetch('https://markichat.github.io/spacetwinz/call/spaces.json?t='+Math.floor(Date.now()/60000),{cache:'no-store'})
       .then(r=>r.json()).then(d=>{const m=(d.spaces||[]).find(x=>x.tourId===P.tourId);this.setOwner(m?m.number:P.ownerCallNumber);
-        if(m?.name&&P.propertyName==='Virtual tour'){const st=document.getElementById('space-sticker');if(st)st.textContent=m.name;document.title=m.name+' · Meraki';const t=document.getElementById('startTitle');if(t)t.textContent=m.name;this.video.space=m.name}})
+        if(m?.name&&P.propertyName==='Virtual tour'){const st=document.getElementById('space-sticker');if(st)st.textContent=m.name;document.title=m.name+' · Meraki';const t=document.getElementById('startTitle');if(t)t.textContent=m.name;this.video.space=m.name;this.chat.space=m.name}})
       .catch(()=>this.setOwner(P.ownerCallNumber));
     document.body.append(this.el);
     const sheet=document.createElement('style');sheet.textContent=GLASS_CSS;document.head.append(sheet);
@@ -91,7 +103,7 @@ export class ContactThought {
   }
   setOwner(n){
     n=String(n||'').replace(/\D/g,'').slice(0,12);this.video.number=n;this.availability.setNumber(n);
-    this.el.querySelectorAll('.fan-call,.fan-video').forEach(b=>b.hidden=!n);this.setDirect(n);
+    this.el.querySelectorAll('.fan-call,.fan-video,.fan-text,.fan-book').forEach(b=>b.hidden=!n);this.setDirect(n);this.chat.setNumber(n);
     this.el.querySelector('.fan-note').textContent=n?'':'Calls aren\'t set up for this space yet';
   }
   // Direct: the owner's own phone if their call number is a phone number, else the tour's WhatsApp contact.
@@ -128,11 +140,12 @@ export class ContactThought {
     const y=rect?.height?rect.top+rect.height/2:(small?99:110);
     const left=x>innerWidth/2,down=y<innerHeight/2;
     const horiz=left?-1:1,vert=down?1:-1;
-    const scale=Math.min(1,Math.max(x,innerWidth-x)/184,Math.max(y,innerHeight-y)/198);
+    const scale=Math.min(1,Math.max(x,innerWidth-x)/300,Math.max(y,innerHeight-y)/310);
     const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
     const screen=(x,y)=>[clamp(x,39,innerWidth-39),clamp(y,47,innerHeight-47)];
     const d=small?137:148;
-    const layout=[[1,.05],[.72,.73],[.02,1.05]];
+    // Inner arc: Call, Video, Direct. Outer arc: Text, Book.
+    const layout=[[1,.05],[.72,.73],[.02,1.05],[1.6,.65],[.65,1.6]];
     const prev=this.lastFrame,nowKey=[Math.round(x),Math.round(y),innerWidth,innerHeight].join(':');
     if(prev===nowKey)return;
     this.lastFrame=nowKey;
@@ -291,14 +304,141 @@ class TourAvailability{
       peer.on('open',()=>{
         const c=peer.connect('spacetwinz-call-'+this.number,{reliable:true});
         c.on('data',d=>{if(d?.type!=='status')return;
-          if(d.status==='booked'){const u=d.until?new Date(d.until+'T00:00:00'):null;const when=u&&!isNaN(u)?' · free from '+u.toLocaleDateString(undefined,{day:'numeric',month:'short'}):'';this.set('booked','Booked'+when)}
-          else this.set('available','Available now')});
+          this.show(d)});
         c.on('close',()=>{this.set('unknown','Ask the owner about availability');this.later(5000)});
         setTimeout(()=>{if(this.el.className==='checking')this.offline()},8000);
       });
       peer.on('error',e=>{if(e.type==='peer-unavailable')this.offline();else this.later()});
     }catch{this.offline()}
   }
-  offline(){if(this.el.className==='checking'||this.el.className==='unknown')this.set('unknown','Ask the owner about availability');this.later()}
+  show(d){
+    this.state={status:d.status,until:d.status==='booked'?d.until||'':''};
+    if(d.status==='booked'){const u=d.until?new Date(d.until+'T00:00:00'):null;const when=u&&!isNaN(u)?' · free from '+u.toLocaleDateString(undefined,{day:'numeric',month:'short'}):'';this.set('booked','Booked'+when)}
+    else this.set('available','Available now');
+  }
+  // Owner's app is closed: use the last Booked / Available choice kept by our server.
+  async offline(){
+    if(this.el.className==='checking'||this.el.className==='unknown'){
+      try{const d=await (await fetch(RING_URL+'/api/status?number='+this.number,{cache:'no-store'})).json();if(d.status==='booked'||d.status==='available'){this.show(d);return this.later(30000)}}catch{}
+      this.set('unknown','Ask the owner about availability');
+    }
+    this.later();
+  }
   later(ms=15000){clearTimeout(this.retry);this.retry=setTimeout(()=>this.connect(),ms)}
+}
+
+// Text the owner and send booking requests, without leaving the tour.
+// Messages are kept by our server (RING_URL) and alert the owner's SpaceTwinz Calls app, even when it is closed.
+// This browser keeps its own conversation id, so the visitor sees the owner's replies when they come back.
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mem={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+const niceDate=d=>{const x=new Date(d+'T00:00:00');return isNaN(x)?d:x.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})};
+class TourChat{
+  constructor({space=''}={}){
+    this.space=space;this.number='';this.thread=null;this.mode='text';this.onUnread=()=>{};
+    const me=JSON.parse(mem.get('st-chat-me')||'{}');
+    this.el=document.createElement('section');this.el.id='tour-chat';this.el.hidden=true;this.el.setAttribute('role','dialog');this.el.setAttribute('aria-label','Message the owner');
+    this.el.innerHTML=`<header><div><b class="tc-title">Message the owner</b><small class="tc-sub"></small></div><button type="button" class="tc-close" aria-label="Close">×</button></header>
+<div class="tc-log" aria-live="polite"></div>
+<form class="tc-book" hidden>
+ <p class="tc-avail" hidden></p>
+ <div class="tc-two"><label>From<input type="date" name="from" required></label><label>Until <i>(optional)</i><input type="date" name="to"></label></div>
+ <div class="tc-two"><label>Guests<input type="number" name="guests" min="1" max="999" inputmode="numeric" placeholder="2"></label><label>Your name<input name="name" maxlength="40" autocomplete="name" required></label></div>
+ <label>Phone or WhatsApp<input name="contact" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="e.g. 0772 000 000" required></label>
+ <label>Anything the owner should know <i>(optional)</i><textarea name="note" maxlength="600" rows="2"></textarea></label>
+ <button type="submit" class="tc-primary">Send booking request</button>
+ <p class="tc-fine">The owner confirms or declines in their SpaceTwinz app. Nothing is paid here.</p>
+</form>
+<form class="tc-send">
+ <div class="tc-me" hidden><input name="name" maxlength="40" autocomplete="name" placeholder="Your name"><input name="contact" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="Phone / WhatsApp (optional)"></div>
+ <div class="tc-row"><textarea name="text" rows="1" maxlength="1000" placeholder="Write a message…" aria-label="Message" required></textarea><button type="submit" class="tc-go" aria-label="Send">➤</button></div>
+</form>
+<p class="tc-err" role="alert" hidden></p>`;
+    document.body.append(this.el);
+    const q=c=>this.el.querySelector(c);this.q=q;
+    this.log=q('.tc-log');this.book=q('.tc-book');this.send=q('.tc-send');
+    q('.tc-close').onclick=()=>this.close();
+    this.el.addEventListener('keydown',e=>{if(e.key==='Escape')this.close()});
+    for(const f of [this.book,this.send]){f.name.value=me.name||'';f.contact.value=me.contact||''}
+    const ta=this.send.text;
+    ta.addEventListener('input',()=>{ta.style.height='auto';ta.style.height=Math.min(110,ta.scrollHeight)+'px'});
+    ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();this.send.requestSubmit()}});
+    this.send.onsubmit=e=>{e.preventDefault();const t=ta.value.trim();if(!t)return;this.post({text:t,name:this.send.name.value,contact:this.send.contact.value}).then(ok=>{if(ok){ta.value='';ta.style.height='auto'}})};
+    this.book.onsubmit=e=>{e.preventDefault();const f=this.book;
+      if(f.to.value&&f.to.value<=f.from.value)return this.error('“Until” must be after the “From” date');
+      this.post({text:f.note.value.trim(),name:f.name.value,contact:f.contact.value,booking:{from:f.from.value,to:f.to.value,guests:f.guests.value}}).then(ok=>{if(ok){f.note.value='';this.show('text')}})};
+    this.toast=document.createElement('button');this.toast.type='button';this.toast.id='tc-toast';this.toast.hidden=true;this.toast.onclick=()=>this.open('text');document.body.append(this.toast);
+  }
+  key(){return 'st-chat-'+this.number}
+  setNumber(n){
+    if(n===this.number)return;this.number=n;this.thread=null;clearTimeout(this.timer);
+    this.convo=mem.get(this.key())||'';if(this.convo)this.poll(true);
+  }
+  set space(v){this._space=v;if(this.q)this.q('.tc-sub').textContent=v||''}get space(){return this._space}
+  open(mode='text'){
+    if(!this.number)return;this.el.hidden=false;this.toast.hidden=true;this.onUnread(false);this.q('.tc-sub').textContent=this.space||'';
+    this.show(mode==='book'&&!(this.thread?.booking?.state==='pending')?'book':'text');
+    if(mode==='book'&&this.thread?.booking?.state==='pending')this.error('Your booking request is waiting for the owner. You can add a message below.',true);
+    this.poll(true);
+  }
+  close(){this.el.hidden=true;this.error('');this.schedule()}
+  show(mode){
+    this.mode=mode;const book=mode==='book';
+    this.q('.tc-title').textContent=book?'Book this space':'Message the owner';
+    this.book.hidden=!book;this.send.hidden=book;this.log.hidden=book&&!this.thread?.msgs?.length;this.error('');
+    const f=this.book;
+    if(book){
+      const today=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);f.from.min=today;f.to.min=today;
+      const st=this.availability?.state,av=this.q('.tc-avail');
+      av.hidden=st?.status!=='booked';if(st?.status==='booked')av.textContent='Currently booked'+(st.until?' until '+niceDate(st.until)+'. Pick dates after that, or ask the owner.':'. Ask the owner for free dates.');
+      setTimeout(()=>(f.from.value?f.name.value?f.contact:f.name:f.from).focus(),50);
+    }else{
+      this.q('.tc-me').hidden=!!(this.thread?.msgs?.length&&this.send.name.value.trim());
+      setTimeout(()=>this.send.text.focus(),50);
+    }
+    this.render();
+  }
+  error(t,info){const e=this.q('.tc-err');e.hidden=!t;e.textContent=t||'';e.classList.toggle('info',!!info)}
+  async post(body){
+    if(this.busy)return false;this.busy=true;this.error('');
+    const btn=(body.booking?this.book:this.send).querySelector('[type=submit]');btn.disabled=true;
+    if(!this.convo){const a=crypto.getRandomValues(new Uint8Array(12));this.convo=Array.from(a,x=>x.toString(36).padStart(2,'0')).join('').slice(0,24);mem.set(this.key(),this.convo)}
+    mem.set('st-chat-me',JSON.stringify({name:body.name?.trim()||'',contact:body.contact?.trim()||''}));
+    let ok=false;
+    try{
+      const r=await fetch(RING_URL+'/api/send',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({number:this.number,convo:this.convo,space:this.space,...body})});
+      const d=await r.json().catch(()=>({}));
+      if(r.ok){ok=true;this.thread=d.thread;this.seenCount=this.ownerCount();this.render(true)}else this.error(d.error||'Couldn’t send. Please try again.');
+    }catch{this.error('No internet connection. Please try again.')}
+    btn.disabled=false;this.busy=false;return ok;
+  }
+  ownerCount(){return (this.thread?.msgs||[]).filter(m=>m.from==='owner').length}
+  async poll(now){
+    clearTimeout(this.timer);if(!this.convo||!this.number)return;
+    try{
+      const r=await fetch(RING_URL+'/api/thread?number='+this.number+'&convo='+this.convo,{cache:'no-store'});
+      if(r.status===404){if(!this.thread){this.convo='';mem.set(this.key(),'')}}
+      else if(r.ok){const d=await r.json();const before=JSON.stringify(this.thread?.msgs||[]);this.thread=d;
+        if(JSON.stringify(d.msgs)!==before)this.render(true);
+        const n=this.ownerCount();if(this.seenCount===undefined)this.seenCount=Number(mem.get(this.key()+'-seen')||0);
+        if(n>this.seenCount){if(this.el.hidden){this.onUnread(true);this.toast.textContent='💬 The owner replied · tap to read';this.toast.hidden=false}else{this.seenCount=n;mem.set(this.key()+'-seen',n)}}}
+    }catch{}
+    this.schedule();
+  }
+  schedule(){clearTimeout(this.timer);if(!this.convo)return;const fresh=Date.now()-(this.thread?.msgs?.slice(-1)[0]?.at||0)<36e5;
+    this.timer=setTimeout(()=>this.poll(),this.el.hidden?(fresh?15000:60000):4000)}
+  render(scroll){
+    const msgs=this.thread?.msgs||[];
+    if(!msgs.length){this.log.innerHTML='<p class="tc-empty">Ask about prices, dates or anything you see in the tour. The owner gets your message on their phone.</p>';if(this.mode==='book')this.log.hidden=true;return}
+    if(this.mode!=='book')this.log.hidden=false;
+    const bk=this.thread.booking;
+    this.log.innerHTML=msgs.map(m=>{
+      const time=new Date(m.at).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+      let card='';
+      if(m.booking){const b=m.booking,state=bk&&bk.from===b.from?bk.state:'pending';
+        card=`<div class="tc-card ${state}"><b>📅 Booking request</b><span>${esc(niceDate(b.from))}${b.to?' → '+esc(niceDate(b.to)):''}${b.guests?' · '+b.guests+' guest'+(b.guests>1?'s':''):''}</span><em>${state==='accepted'?'✓ Confirmed by the owner':state==='declined'?'✕ Not available':'Waiting for the owner…'}</em></div>`}
+      return `<div class="tc-msg ${m.from==='owner'?'them':'me'}${m.system?' sys':''}">${card}${m.text?'<p>'+esc(m.text)+'</p>':''}<small>${m.from==='owner'?'Owner · ':''}${time}</small></div>`;
+    }).join('')+(this.thread.seen&&msgs[msgs.length-1].from==='visitor'?'<small class="tc-seen">Seen by the owner</small>':'');
+    if(scroll)this.log.scrollTop=this.log.scrollHeight;
+  }
 }

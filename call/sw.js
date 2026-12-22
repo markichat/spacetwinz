@@ -1,5 +1,5 @@
 // SpaceTwinz Calls: keeps the app shell available so it opens like an installed app.
-const CACHE = 'st-calls-v10';
+const CACHE = 'st-calls-v11';
 const SHELL = ['./', 'index.html', 'app.css', 'call-core.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())); });
@@ -21,6 +21,13 @@ self.addEventListener('notificationclick', e => {
 // A visitor is calling and the app is closed: our ringing server sent a push. Show a strong alert.
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch {}
+  if (d.type === 'msg') {
+    // A visitor texted or sent a booking request from the tour.
+    return e.waitUntil(self.registration.showNotification(d.title || 'New message from a visitor', {
+      body: d.body || 'Tap to read', tag: 'st-msg-' + (d.convo || ''), renotify: true, icon: 'icon-192.png', badge: 'icon-192.png',
+      vibrate: [200, 100, 200], timestamp: Number(d.at) || Date.now(), data: { url: './?convo=' + encodeURIComponent(d.convo || '') },
+    }));
+  }
   if (d.type !== 'call') return;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     const test = d.space === '(test)';

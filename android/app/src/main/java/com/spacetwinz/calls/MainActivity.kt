@@ -72,7 +72,8 @@ class MainActivity : AppCompatActivity() {
     private fun load(i: Intent?) {
         val answer = i?.getBooleanExtra("answer", false) == true
         if (answer) CallNotifier.cancel(this)
-        web.loadUrl(Config.APP_URL + (if (answer) "?answer=1" else ""))
+        val convo = i?.getStringExtra("convo")?.takeIf { Regex("^[a-z0-9]{16,40}$").matches(it) }
+        web.loadUrl(Config.APP_URL + when { answer -> "?answer=1"; convo != null -> "?convo=$convo"; else -> "" })
     }
 
     private fun askForCallPermissions() {

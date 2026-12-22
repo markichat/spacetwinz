@@ -1,5 +1,6 @@
 // SpaceTwinz ringing server (Cloudflare Worker, free plan).
 // Wakes an owner's phone with a web push when a tour visitor calls and the SpaceTwinz Calls app is closed.
+// Also keeps visitor texts and booking requests, readable only by the owner's phones (owner key).
 // Storage: one Workers KV namespace bound as RING. No secrets to configure: push keys are created on first use.
 const ALLOWED = new Set(['https://markichat.github.io', 'https://spacetwinz.com', 'https://www.spacetwinz.com', 'http://localhost:8081', 'http://127.0.0.1:8081']);
 const SUBJECT = 'mailto:matwalehub@gmail.com';
@@ -59,10 +60,10 @@ async function encrypt(sub, text) {
   const rs = new Uint8Array([0, 0, 16, 0]); // record size 4096
   return concat(salt, rs, new Uint8Array([asPublic.length]), asPublic, cipher);
 }
-async function push(env, sub, payload) {
+async function push(env, sub, payload, ttl = 60, topic = 'call') {
   const r = await fetch(sub.endpoint, {
     method: 'POST',
-    headers: { TTL: '60', Urgency: 'high', Topic: 'call', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: await vapidHeader(env, sub.endpoint) },
+    headers: { TTL: String(ttl), Urgency: 'high', Topic: topic, 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: await vapidHeader(env, sub.endpoint) },
     body: await encrypt(sub, payload),
   });
   return r.status;
@@ -85,12 +86,12 @@ async function fcmToken(env) {
   if (!d.access_token) throw Error('fcm auth');
   return (fcmAuth = { token: d.access_token, project: sa.project_id, exp: Date.now() + (d.expires_in || 3600) * 1000 });
 }
-async function pushAndroid(env, token, data) {
+async function pushAndroid(env, token, data, ttl = 60) {
   if (!env.FCM_SERVICE_ACCOUNT) return 0;
   const a = await fcmToken(env);
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${a.project}/messages:send`, {
     method: 'POST', headers: { authorization: 'Bearer ' + a.token, 'content-type': 'application/json' },
-    body: JSON.stringify({ message: { token, data, android: { priority: 'HIGH', ttl: '60s' } } }),
+    body: JSON.stringify({ message: { token, data, android: { priority: 'HIGH', ttl: ttl + 's' } } }),
   });
   if (r.status === 404 || r.status === 400) { const t = await r.text(); if (/UNREGISTERED|INVALID_ARGUMENT|not a valid FCM/i.test(t)) return 410; }
   return r.status;
@@ -104,6 +105,35 @@ async function limited(env, key, max) {
   return n > max;
 }
 
+// ---- owners: each call number belongs to the phones that hold its owner key ----
+const sha = async s => b64u(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+const goodKey = k => typeof k === 'string' && /^[a-f0-9]{32,64}$/.test(k);
+async function isOwner(env, number, key) {
+  if (!goodKey(key)) return false;
+  const h = await env.RING.get('owner:' + number);
+  return !!h && h === await sha(key);
+}
+// ---- texts and booking requests ----
+const clip = (s, n) => String(s || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, n);
+const goodConvo = c => typeof c === 'string' && /^[a-z0-9]{16,40}$/.test(c);
+const goodDate = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '';
+async function alertOwner(env, number, data) {
+  const list = (await env.RING.get('subs:' + number, 'json')) || [];
+  if (!list.length) return 0;
+  const payload = JSON.stringify(data);
+  const res = await Promise.all(list.map(s => (s.fcm ? pushAndroid(env, s.fcm, data, 86400) : push(env, s, payload, 86400, 'msg')).catch(() => 0)));
+  return res.filter(c => c >= 200 && c < 300).length;
+}
+async function saveThread(env, number, t) {
+  t.msgs = t.msgs.slice(-150); t.updated = Date.now();
+  await env.RING.put('chat:' + number + ':' + t.convo, JSON.stringify(t), { expirationTtl: 90 * 86400 });
+  const inbox = ((await env.RING.get('inbox:' + number, 'json')) || []).filter(x => x.convo !== t.convo);
+  const last = t.msgs[t.msgs.length - 1];
+  inbox.unshift({ convo: t.convo, name: t.name, contact: t.contact, space: t.space, last: last ? clip(last.text, 90) : '', from: last?.from || '', at: t.updated, unread: t.unread || 0, booking: t.booking?.state || '' });
+  await env.RING.put('inbox:' + number, JSON.stringify(inbox.slice(0, 60)));
+}
+const forVisitor = t => ({ convo: t.convo, msgs: t.msgs, booking: t.booking || null, seen: t.seen || 0 });
+
 export default {
   async fetch(req, env) {
     const origin = req.headers.get('origin') || '', url = new URL(req.url), ip = req.headers.get('cf-connecting-ip') || 'x';
@@ -111,10 +141,54 @@ export default {
     try {
       if (url.pathname === '/api/vapid') return json(origin, 200, { key: (await vapid(env)).publicRaw, ready: true });
       if (url.pathname === '/' || url.pathname === '/api/health') return json(origin, 200, { ok: true, service: 'SpaceTwinz ringing server' });
+      if (req.method === 'GET') {
+        const n = cleanNumber(url.searchParams.get('number'));
+        if (!validNumber(n)) return json(origin, 400, { error: 'Bad number' });
+        // Tour badge: the owner's last Booked / Available choice, even while their app is closed.
+        if (url.pathname === '/api/status') return json(origin, 200, (await env.RING.get('status:' + n, 'json')) || { status: '' });
+        // A visitor reads their own conversation (the long random conversation id is their pass).
+        if (url.pathname === '/api/thread') {
+          const c = url.searchParams.get('convo');
+          if (!goodConvo(c)) return json(origin, 400, { error: 'Bad conversation' });
+          const t = await env.RING.get('chat:' + n + ':' + c, 'json');
+          return t ? json(origin, 200, forVisitor(t)) : json(origin, 404, { error: 'Not found' });
+        }
+        return json(origin, 404, { error: 'Not found' });
+      }
       if (req.method !== 'POST') return json(origin, 405, { error: 'POST only' });
       const b = await req.json().catch(() => ({}));
       const number = cleanNumber(b.number);
       if (!validNumber(number)) return json(origin, 400, { error: 'Bad number' });
+
+      // ---- visitor sends a text or a booking request from the tour ----
+      if (url.pathname === '/api/send') {
+        const convo = b.convo, text = clip(b.text, 1000);
+        if (!goodConvo(convo)) return json(origin, 400, { error: 'Bad conversation' });
+        const bk = b.booking && typeof b.booking === 'object' ? b.booking : null;
+        const from = bk ? goodDate(bk.from) : '';
+        if (bk && !from) return json(origin, 400, { error: 'Pick a date' });
+        if (!text && !bk) return json(origin, 400, { error: 'Empty message' });
+        if (await limited(env, 'send:' + ip, 20)) return json(origin, 429, { error: 'Too many messages, try again in a few minutes' });
+        const key = 'chat:' + number + ':' + convo;
+        const t = (await env.RING.get(key, 'json')) || { convo, msgs: [], unread: 0, created: Date.now() };
+        t.space = clip(b.space, 60) || t.space || '';
+        t.name = clip(b.name, 40) || t.name || '';
+        t.contact = clip(b.contact, 30) || t.contact || '';
+        const msg = { id: crypto.randomUUID().slice(0, 8), from: 'visitor', text, at: Date.now() };
+        if (bk) {
+          const to = goodDate(bk.to) > from ? goodDate(bk.to) : '';
+          const guests = Math.max(0, Math.min(999, parseInt(bk.guests) || 0));
+          t.booking = { from, to, guests, state: 'pending', at: Date.now() };
+          msg.booking = { from, to, guests };
+        }
+        t.msgs.push(msg); t.unread = (t.unread || 0) + 1;
+        await saveThread(env, number, t);
+        const who = t.name || 'A visitor';
+        const title = bk ? '📅 Booking request from ' + who : '💬 ' + who + (t.space ? ' · ' + t.space : '');
+        const body = bk ? (from + (t.booking.to ? ' → ' + t.booking.to : '') + (t.booking.guests ? ' · ' + t.booking.guests + ' guests' : '') + (text ? ' · ' + text : '')).slice(0, 180) : text.slice(0, 180);
+        const sent = await alertOwner(env, number, { type: 'msg', title, body, convo, at: String(Date.now()) });
+        return json(origin, 200, { ok: true, alerted: sent, thread: forVisitor(t) });
+      }
 
       if (url.pathname === '/api/subscribe') {
         const s = b.subscription, fcm = typeof b.fcm === 'string' && /^[\w:\-]{20,4096}$/.test(b.fcm) ? b.fcm : '';
@@ -139,6 +213,66 @@ export default {
         if (keep.length !== list.length) { if (keep.length) await env.RING.put('subs:' + number, JSON.stringify(keep)); else await env.RING.delete('subs:' + number); }
         const sent = results.filter(c => c >= 200 && c < 300).length;
         return json(origin, sent ? 200 : 502, { ok: sent > 0, sent, phones: list.length });
+      }
+
+      // ---- owner key: the first phone claims the number; more phones join with a 6-digit link code ----
+      if (url.pathname === '/api/owner') {
+        if (!goodKey(b.key)) return json(origin, 400, { error: 'Bad key' });
+        if (await limited(env, 'own:' + ip, 30)) return json(origin, 429, { error: 'Too many requests' });
+        const h = await env.RING.get('owner:' + number), mine = await sha(b.key);
+        if (!h) { await env.RING.put('owner:' + number, mine); return json(origin, 200, { ok: true, claimed: true }); }
+        return h === mine ? json(origin, 200, { ok: true }) : json(origin, 403, { error: 'linked-elsewhere' });
+      }
+      if (url.pathname === '/api/pair-join') {
+        if (await limited(env, 'pj:' + ip, 8) || await limited(env, 'pjn:' + number, 15)) return json(origin, 429, { error: 'Too many tries, wait 10 minutes' });
+        const code = String(b.code || '').replace(/\D/g, '');
+        const k = code.length === 6 && await env.RING.get('pair:' + number + ':' + code);
+        if (!k) return json(origin, 404, { error: 'Wrong or expired code' });
+        await env.RING.delete('pair:' + number + ':' + code);
+        return json(origin, 200, { ok: true, key: k });
+      }
+      // Everything below needs the owner key.
+      if (!(await isOwner(env, number, b.key))) return json(origin, 403, { error: 'Not the owner of this number' });
+
+      if (url.pathname === '/api/pair') {
+        const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+        await env.RING.put('pair:' + number + ':' + code, b.key, { expirationTtl: 600 });
+        return json(origin, 200, { ok: true, code });
+      }
+      if (url.pathname === '/api/status') {
+        const st = { status: b.status === 'booked' ? 'booked' : 'available', until: b.status === 'booked' ? goodDate(b.until) : '', at: Date.now() };
+        await env.RING.put('status:' + number, JSON.stringify(st));
+        return json(origin, 200, { ok: true, ...st });
+      }
+      if (url.pathname === '/api/inbox') return json(origin, 200, { ok: true, inbox: (await env.RING.get('inbox:' + number, 'json')) || [] });
+      if (['/api/open', '/api/reply', '/api/decide', '/api/delete'].includes(url.pathname)) {
+        if (!goodConvo(b.convo)) return json(origin, 400, { error: 'Bad conversation' });
+        const key = 'chat:' + number + ':' + b.convo;
+        if (url.pathname === '/api/delete') {
+          await env.RING.delete(key);
+          const inbox = ((await env.RING.get('inbox:' + number, 'json')) || []).filter(x => x.convo !== b.convo);
+          await env.RING.put('inbox:' + number, JSON.stringify(inbox));
+          return json(origin, 200, { ok: true });
+        }
+        const t = await env.RING.get(key, 'json');
+        if (!t) return json(origin, 404, { error: 'Conversation not found' });
+        if (url.pathname === '/api/open') {
+          if (t.unread) { t.unread = 0; t.seen = Date.now(); await saveThread(env, number, t); }
+          return json(origin, 200, { ok: true, thread: t });
+        }
+        if (url.pathname === '/api/reply') {
+          const text = clip(b.text, 1000);
+          if (!text) return json(origin, 400, { error: 'Empty message' });
+          t.msgs.push({ id: crypto.randomUUID().slice(0, 8), from: 'owner', text, at: Date.now() });
+        } else {
+          if (!t.booking) return json(origin, 400, { error: 'No booking request here' });
+          const ok = b.decision === 'accepted';
+          t.booking.state = ok ? 'accepted' : 'declined';
+          t.msgs.push({ id: crypto.randomUUID().slice(0, 8), from: 'owner', system: true, text: clip(b.text, 400) || (ok ? 'Your booking is confirmed. The owner will contact you with the details.' : 'Sorry, the space isn\'t available for those dates.'), at: Date.now() });
+        }
+        t.unread = 0; t.seen = Date.now();
+        await saveThread(env, number, t);
+        return json(origin, 200, { ok: true, thread: t });
       }
       return json(origin, 404, { error: 'Not found' });
     } catch (e) {
