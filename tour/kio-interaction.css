@@ -1,0 +1,10 @@
+.kio-action{position:fixed;z-index:2;transform:translate(-50%,-50%);padding:0;border:2px solid transparent;border-radius:50%;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;color:#e9fff4}
+.kio-action[hidden]{display:none}
+.kio-action:hover{border-color:#c2ffe360;box-shadow:0 0 20px #a9edca24}
+.kio-action:focus-visible{outline:3px solid #acffe0;outline-offset:5px}
+.kio-action span{position:absolute;left:50%;bottom:-22px;transform:translateX(-50%);white-space:nowrap;font:11px Segoe UI,sans-serif;padding:5px 10px;background:#124d42d9;border-radius:20px;opacity:0;transition:opacity .2s}
+.kio-action:hover span,.kio-action:focus-visible span{opacity:1}
+.kio-tint{position:fixed;z-index:4;right:25px;top:65px;display:flex;align-items:center;gap:10px;font:11px Segoe UI,sans-serif;color:#b6dac6;background:#163b37bd;padding:9px 12px;border-radius:20px}
+.kio-tint input{width:95px;accent-color:#9ed2a6}
+@media(max-width:650px){.kio-tint{top:58px;right:16px}}
+@media(prefers-reduced-motion:reduce){.kio-action span{transition:none}}

@@ -1,0 +1,74 @@
+#owner-thought{position:fixed;z-index:4;box-sizing:border-box;width:228px;max-width:calc(100vw - 28px);padding:16px;background:#fffffff7;color:#24473e;border:1px solid #d9eee2;border-radius:26px;box-shadow:0 12px 38px #122e3520;animation:thought-in .25s ease-out;backdrop-filter:blur(12px)}
+#owner-thought[hidden],.thought-dot[hidden]{display:none!important}.thought-eyebrow{font:8px 'Segoe UI',sans-serif;letter-spacing:1.7px;color:#729a86;display:block;padding-right:16px}#owner-thought h2{font-size:18px;letter-spacing:-.6px;margin:7px 0 3px;font-weight:650}.thought-property{font-size:11px;color:#789185;margin:0 0 8px}.thought-close{position:absolute;top:13px;right:14px;border:0;border-radius:50%;width:27px;height:27px;background:#edf5ef;color:#6a8979;font-size:18px;cursor:pointer}
+#owner-thought a{display:flex;align-items:center;gap:8px;text-decoration:none;border-radius:13px;padding:8px 9px;color:#315e4e;transition:background .16s}#owner-thought a:focus-visible,.thought-close:focus-visible{outline:3px solid #83baa0;outline-offset:3px}#owner-thought a b,#owner-thought a small{display:block}#owner-thought a b{font-size:12px;font-weight:600}#owner-thought a small{font-size:11px;line-height:1.5;color:#789386;margin-top:1px}.contact-icon{font-size:17px;flex:0 0 17px;text-align:center;color:#729b83}#owner-thought .contact-primary{background:#e5f1e6;margin-bottom:3px}#owner-thought .contact-primary:hover{background:#d8eadb}#owner-thought .contact-row:hover{background:#f0f6f0}
+.thought-dot{position:fixed;z-index:4;display:block;transform:translate(-50%,-50%);border-radius:50%;background:#fffffff7;border:1px solid #d9eee2;box-shadow:0 3px 10px #122e3515;pointer-events:none}.thought-dot-0{width:14px;height:14px}.thought-dot-1{width:7px;height:7px}
+@keyframes thought-in{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:none}}
+@media(max-width:650px){#owner-thought{width:220px;padding:14px;border-radius:24px}#owner-thought h2{font-size:18px}#owner-thought a{padding:8px}}
+@media(prefers-reduced-motion:reduce){#owner-thought{animation:none}#owner-thought a{transition:none}}
+
+/* In-tour call */
+#owner-thought .contact-call{display:flex;align-items:center;gap:8px;width:100%;border:0;border-radius:13px;padding:9px;margin-bottom:4px;background:#087e83;color:#fff;text-align:left;font:inherit;cursor:pointer}
+#owner-thought .contact-call b,#owner-thought .contact-call small{display:block}#owner-thought .contact-call b{font-size:12px;font-weight:650}#owner-thought .contact-call small{font-size:11px;color:#d7f4f2}
+#owner-thought .contact-call .contact-icon{color:#fff}#owner-thought .contact-call:hover{background:#06696d}#owner-thought .contact-call:focus-visible{outline:3px solid #83baa0;outline-offset:3px}
+#tour-call{position:fixed;z-index:30;left:50%;top:18px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:10px 12px 10px 16px;border-radius:30px;background:#0b2e33f2;color:#fff;font:14px/1.3 'Segoe UI',system-ui,sans-serif;box-shadow:0 10px 30px #0006}
+#tour-call[hidden]{display:none!important}
+#tour-call .call-text b{display:block;font-weight:650}#tour-call .call-text small{display:block;color:#b9dcdc;font-size:12px}
+#tour-call .call-dot{width:12px;height:12px;border-radius:50%;background:#f2b33d;flex:none}
+#tour-call[data-state=live] .call-dot{background:#3ddc84;animation:call-pulse 1.4s infinite}#tour-call[data-state=ringing] .call-dot{animation:call-pulse .9s infinite}#tour-call[data-state=demo] .call-dot{background:#b9dcdc}
+#tour-call button{border:0;border-radius:20px;padding:9px 14px;min-height:40px;font:600 13px 'Segoe UI',system-ui,sans-serif;cursor:pointer}
+#tour-call .call-mute{background:#ffffff22;color:#fff}#tour-call .call-end{background:#e2483d;color:#fff}
+@keyframes call-pulse{0%{box-shadow:0 0 0 0 #3ddc8499}100%{box-shadow:0 0 0 10px #3ddc8400}}
+@media (prefers-reduced-motion: reduce){#tour-call .call-dot{animation:none!important}}
+
+/* Video call the owner (our own WebRTC call) */
+#owner-thought .contact-video{background:#123f46}
+#tour-video{position:fixed;left:16px;bottom:78px;z-index:60;width:min(340px,calc(100vw - 32px));border-radius:18px;overflow:hidden;background:#0b2e33;color:#eafcfc;box-shadow:0 18px 50px #0007;font-family:inherit}
+#tour-video[hidden]{display:none}
+#tour-video .tv-stage{position:relative;aspect-ratio:4/3;background:#06222e}
+#tour-video .tv-remote{width:100%;height:100%;object-fit:cover;display:block}
+#tour-video .tv-local{position:absolute;right:8px;bottom:8px;width:30%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;border:2px solid #fff8;background:#123}
+#tour-video .tv-wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;padding:16px}
+#tour-video .tv-wait small{color:#a9d3d3;font-size:12px}
+#tour-video .tv-ring{width:64px;height:64px;border-radius:50%;background:#18c6c9;display:grid;place-items:center;font-size:28px;margin-bottom:6px}
+#tour-video.ringing .tv-ring{animation:tvpulse 1s infinite}
+#tour-video.live:not(.demo) .tv-wait{display:none}
+#tour-video .tv-bar{display:flex;align-items:center;gap:6px;padding:8px 10px}
+#tour-video .tv-status{flex:1;font-size:12px;color:#cdeeee;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tour-video button{border:0;border-radius:16px;padding:7px 11px;font:600 12px inherit;background:#ffffff22;color:#fff;cursor:pointer}
+#tour-video .tv-end{background:#e2483d}
+@keyframes tvpulse{0%{box-shadow:0 0 0 0 #18c6c999}100%{box-shadow:0 0 0 16px #18c6c900}}
+@media (prefers-reduced-motion:reduce){#tour-video .tv-ring{animation:none!important}}
+#tour-video:not([data-cam]) .tv-local{display:none}
+
+/* Booked / Available badge (set by the owner in SpaceTwinz Calls) */
+#availability{position:fixed;top:76px;left:14px;z-index:4;display:flex;align-items:center;gap:8px;border:0;border-radius:20px;padding:8px 14px;background:#f6faf6;color:#244c40;font:700 14px inherit;box-shadow:0 4px 18px #173c3522;cursor:pointer}
+#availability .av-dot{width:11px;height:11px;border-radius:50%;background:#9bb0aa;flex:none}
+#availability.available .av-dot{background:#21b36b;box-shadow:0 0 0 3px #21b36b33}
+#availability.booked{background:#fff1ef;color:#9b2c22}
+#availability.booked .av-dot{background:#e2483d}
+#availability.unknown,#availability.checking{font-weight:600;color:#4b6b63}
+#availability:focus-visible{outline:3px solid #18c6c9;outline-offset:2px}
+@media(max-width:500px){#availability{top:68px;font-size:13px}}
+
+/* Meraki's call fan: Call / Video / Direct pop out of the emoji */
+#owner-thought.call-fan{width:252px;padding:14px 14px 12px;border-radius:28px}
+#owner-thought .fan-title{margin:0 30px 10px 4px;font-size:13px;font-weight:700;color:#2d5a4b;letter-spacing:-.2px}
+#owner-thought .fan-row{display:flex;justify-content:space-between;gap:8px}
+#owner-thought .fan-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;padding:0;cursor:pointer;text-decoration:none;color:#2d5a4b;font:inherit;animation:fan-pop .42s cubic-bezier(.2,1.5,.4,1) both;animation-delay:calc(var(--i) * 70ms)}
+#owner-thought .fan-btn[hidden]{display:none}
+#owner-thought .fan-ic{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-size:24px;color:#fff;box-shadow:0 8px 18px #0b3d3a33;transition:transform .15s ease}
+#owner-thought .fan-call .fan-ic{background:linear-gradient(145deg,#2bd17e,#119a5a)}
+#owner-thought .fan-video .fan-ic{background:linear-gradient(145deg,#22c7cb,#08767b)}
+#owner-thought .fan-direct .fan-ic{background:linear-gradient(145deg,#f4bd4f,#d68b12)}
+#owner-thought .fan-lb{font-size:12px;font-weight:700}
+#owner-thought .fan-btn:hover .fan-ic{transform:translateY(-2px) scale(1.06)}
+#owner-thought .fan-btn:focus-visible{outline:none}#owner-thought .fan-btn:focus-visible .fan-ic{outline:3px solid #83baa0;outline-offset:3px}
+#owner-thought .fan-call .fan-ic{animation:fan-ring 2.4s ease-in-out .6s infinite}
+#owner-thought .fan-note{margin:8px 4px 0;font-size:11px;color:#789185}#owner-thought .fan-note:empty{display:none}
+@keyframes fan-pop{from{opacity:0;transform:translateY(14px) scale(.4)}to{opacity:1;transform:none}}
+@keyframes fan-ring{0%,80%,100%{transform:rotate(0)}84%{transform:rotate(-12deg)}88%{transform:rotate(10deg)}92%{transform:rotate(-8deg)}96%{transform:rotate(6deg)}}
+@media(prefers-reduced-motion:reduce){#owner-thought .fan-btn,#owner-thought .fan-call .fan-ic{animation:none}}
+/* Voice calls: compact window, no video area */
+#tour-video[data-voice="1"] .tv-stage{aspect-ratio:auto;height:150px}
+#tour-video[data-voice="1"] .tv-remote,#tour-video[data-voice="1"] .tv-local,#tour-video[data-voice="1"] .tv-cam{display:none}
+#tour-video[data-voice="1"].live .tv-wait{display:flex}
