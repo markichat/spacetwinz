@@ -87,7 +87,7 @@ const contactThought = new ContactThought(robot,camera,{propertyName:P.propertyN
 // The brain sends a mood with each answer; show it on Meraki's face and body.
 const MOOD_GESTURE={happy:'happy',thinking:'think',excited:'excited',sorry:'shrug'};
 window.addEventListener('meraki:mood',e=>{const g=MOOD_GESTURE[e.detail];if(g)robot.gesture(g,e.detail==='thinking'?20:3.2)});
-const kioInteraction = new KioInteraction(robot,camera,{active:()=>started,onReact:()=>P.contact?contactThought.toggle():guide?.toggle()});
+const kioInteraction = new KioInteraction(robot,camera,{active:()=>started,onReact:()=>contactThought.toggle()});
 kioInteraction.button.setAttribute('aria-label',P.contact?'Contact owner through Meraki':'Ask Meraki for guidance');kioInteraction.button.title=P.contact?'Tap Meraki for owner contact':'Ask Meraki';kioInteraction.button.querySelector('span').textContent=P.contact?'Contact owner':'Ask Meraki';
 
 function resize() {
@@ -192,7 +192,19 @@ tick();
    if(P.location)await playAerial({...P.location,name:P.propertyName});
    document.body.classList.add('started');started=true;guide=startGuide(sdk,navigation,contactThought);
   };
- }catch(error){console.error('Tour connection failed',error);setStatus('Could not connect to the tour. Please refresh.');$('startBtn').textContent='Connection unavailable';}
+ }catch(error){
+  // Basic mode: Matterport only allows the SDK on approved domains (Production Mode). Until then the
+  // plain tour still opens with Meraki in the corner, calls, Booked/Available and the aerial intro.
+  console.warn('[guide] SDK not allowed here, using basic mode',error);
+  iframe.src=`https://my.matterport.com/show/?m=${P.tourId}&play=1&qs=1&title=0&brand=0&help=0`;
+  document.body.classList.add('basic-mode');
+  setStatus('Tour ready');$('startBtn').disabled=false;$('startBtn').textContent='Enter tour';
+  $('startBtn').onclick=async()=>{
+   $('start').remove();
+   if(P.location)await playAerial({...P.location,name:P.propertyName});
+   document.body.classList.add('started');started=true;
+  };
+ }
 })();
 </script></body></html>
 
