@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.SpaceTwinz" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">#18C6C9</item>
+        <item name="android:statusBarColor">#0B2E33</item>
+        <item name="android:navigationBarColor">#0B2E33</item>
+        <item name="android:windowBackground">#0B2E33</item>
+    </style>
+    <style name="Theme.SpaceTwinz.Call" parent="Theme.SpaceTwinz" />
+</resources>

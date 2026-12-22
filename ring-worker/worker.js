@@ -68,6 +68,34 @@ async function push(env, sub, payload) {
   return r.status;
 }
 
+// ---- Android app pushes (Firebase Cloud Messaging, HTTP v1) ----
+// Needs one Worker secret: FCM_SERVICE_ACCOUNT = the Firebase service-account JSON (set in the Cloudflare dashboard).
+let fcmAuth = null;
+async function fcmToken(env) {
+  if (fcmAuth && fcmAuth.exp > Date.now() + 60000) return fcmAuth;
+  const sa = JSON.parse(env.FCM_SERVICE_ACCOUNT);
+  const pem = sa.private_key.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+  const key = await crypto.subtle.importKey('pkcs8', unb64u(pem.replace(/\+/g, '-').replace(/\//g, '_')), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64u(enc.encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' })));
+  const body = b64u(enc.encode(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 })));
+  const sig = b64u(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(head + '.' + body)));
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=' + head + '.' + body + '.' + sig });
+  const d = await r.json();
+  if (!d.access_token) throw Error('fcm auth');
+  return (fcmAuth = { token: d.access_token, project: sa.project_id, exp: Date.now() + (d.expires_in || 3600) * 1000 });
+}
+async function pushAndroid(env, token, data) {
+  if (!env.FCM_SERVICE_ACCOUNT) return 0;
+  const a = await fcmToken(env);
+  const r = await fetch(`https://fcm.googleapis.com/v1/projects/${a.project}/messages:send`, {
+    method: 'POST', headers: { authorization: 'Bearer ' + a.token, 'content-type': 'application/json' },
+    body: JSON.stringify({ message: { token, data, android: { priority: 'HIGH', ttl: '60s' } } }),
+  });
+  if (r.status === 404 || r.status === 400) { const t = await r.text(); if (/UNREGISTERED|INVALID_ARGUMENT|not a valid FCM/i.test(t)) return 410; }
+  return r.status;
+}
+
 // ---- spam guard (KV counters, 10-minute windows) ----
 async function limited(env, key, max) {
   const k = 'rl:' + key + ':' + Math.floor(Date.now() / 600000);
@@ -89,12 +117,13 @@ export default {
       if (!validNumber(number)) return json(origin, 400, { error: 'Bad number' });
 
       if (url.pathname === '/api/subscribe') {
-        const s = b.subscription;
-        if (!s?.endpoint || !/^https:\/\//.test(s.endpoint) || !s.keys?.p256dh || !s.keys?.auth) return json(origin, 400, { error: 'Bad subscription' });
+        const s = b.subscription, fcm = typeof b.fcm === 'string' && /^[\w:\-]{20,4096}$/.test(b.fcm) ? b.fcm : '';
+        if (!fcm && (!s?.endpoint || !/^https:\/\//.test(s.endpoint) || !s.keys?.p256dh || !s.keys?.auth)) return json(origin, 400, { error: 'Bad subscription' });
         if (await limited(env, 'sub:' + ip, 30)) return json(origin, 429, { error: 'Too many requests' });
         const list = (await env.RING.get('subs:' + number, 'json')) || [];
-        const others = list.filter(x => x.endpoint !== s.endpoint);
-        const next = b.remove ? others : [{ endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }, ...others].slice(0, 5);
+        const others = list.filter(x => fcm ? x.fcm !== fcm : x.endpoint !== s.endpoint);
+        const item = fcm ? { fcm } : { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } };
+        const next = b.remove ? others : [item, ...others].slice(0, 5);
         if (next.length) await env.RING.put('subs:' + number, JSON.stringify(next)); else await env.RING.delete('subs:' + number);
         return json(origin, 200, { ok: true, phones: next.length });
       }
@@ -103,8 +132,9 @@ export default {
         if (await limited(env, 'ring:' + ip, 6) || await limited(env, 'ringnum:' + number, 30)) return json(origin, 429, { error: 'Too many calls, try again later' });
         const list = (await env.RING.get('subs:' + number, 'json')) || [];
         if (!list.length) return json(origin, 404, { error: 'No phone registered for this number', phones: 0 });
-        const payload = JSON.stringify({ type: 'call', kind: b.kind === 'voice' ? 'voice' : 'video', space: String(b.space || '').slice(0, 60), at: Date.now() });
-        const results = await Promise.all(list.map(s => push(env, s, payload).catch(() => 0)));
+        const data = { type: 'call', kind: b.kind === 'voice' ? 'voice' : 'video', space: String(b.space || '').slice(0, 60), at: String(Date.now()) };
+        const payload = JSON.stringify(data);
+        const results = await Promise.all(list.map(s => (s.fcm ? pushAndroid(env, s.fcm, data) : push(env, s, payload)).catch(() => 0)));
         const keep = list.filter((s, i) => results[i] !== 404 && results[i] !== 410); // phone uninstalled / turned off alerts
         if (keep.length !== list.length) { if (keep.length) await env.RING.put('subs:' + number, JSON.stringify(keep)); else await env.RING.delete('subs:' + number); }
         const sent = results.filter(c => c >= 200 && c < 300).length;

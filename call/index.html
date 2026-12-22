@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>SpaceTwinz Calls</title>
-<link rel="stylesheet" href="app.css?v=8">
+<link rel="stylesheet" href="app.css?v=9">
 </head>
 <body>
 <header><img src="icon-192.png" alt=""><div><small>SPACETWINZ</small><h1>Calls for owners</h1></div></header>
@@ -75,7 +75,7 @@
 <footer>SpaceTwinz · Matwale Hub · East Africa – Uganda · Calls are end-to-end encrypted</footer>
 
 <script type="module">
-import { loadPeer, peerIdFor, formatNumber, newNumber, visitLink, getMedia, toast, CallScreen, cleanNumber, validNumber, RING_URL } from './call-core.js?v=8';
+import { loadPeer, peerIdFor, formatNumber, newNumber, visitLink, getMedia, toast, CallScreen, cleanNumber, validNumber, RING_URL } from './call-core.js?v=9';
 const $ = id => document.getElementById(id);
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 
@@ -240,6 +240,21 @@ $('testpush').onclick = async () => {
 };
 function pushNote(text) { $('pushstate').hidden = !text; $('pushstate').textContent = text || ''; }
 async function enablePush() {
+  // Inside the SpaceTwinz Calls Android app: register this phone for full-screen incoming calls.
+  if (window.SpaceTwinzNative?.isNative?.()) {
+    for (let i = 0; i < 6; i++) {
+      const fcm = window.SpaceTwinzNative.fcmToken();
+      if (fcm) {
+        try {
+          const r = await fetch(RING_URL + '/api/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ number, fcm }) });
+          if (r.ok) { pushNote('✓ Calls ring full-screen on this phone, even when the app is closed.'); $('testpush').hidden = false; return; }
+        } catch {}
+        break;
+      }
+      await new Promise(r => setTimeout(r, 1500));
+    }
+    pushNote('Couldn’t set up full-screen calls yet. Check your internet and reopen the app.'); return;
+  }
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
     pushNote(/iphone|ipad|ipod/i.test(navigator.userAgent) ? 'To get calls when the app is closed on iPhone, add it to your Home Screen first.' : 'This browser can’t ring when the app is closed. Keep the app open.'); return;
   }
