@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>SpaceTwinz Calls</title>
-<link rel="stylesheet" href="app.css?v=7">
+<link rel="stylesheet" href="app.css?v=8">
 </head>
 <body>
 <header><img src="icon-192.png" alt=""><div><small>SPACETWINZ</small><h1>Calls for owners</h1></div></header>
@@ -41,6 +41,7 @@
     <div class="status" id="status"><span class="dot"></span><span id="statustext">Offline</span></div>
     <p class="hint" id="statushint" style="margin-top:6px">Tap below and keep this app open to receive calls.</p>
     <p class="hint" id="pushstate" style="margin-top:6px" hidden></p>
+    <button class="wide soft" id="testpush" type="button" style="margin-top:12px" hidden>Send me a test call alert</button>
     <div style="margin-top:14px"><button class="wide" id="online" type="button">Go online for calls</button></div>
   </section>
 
@@ -74,7 +75,7 @@
 <footer>SpaceTwinz · Matwale Hub · East Africa – Uganda · Calls are end-to-end encrypted</footer>
 
 <script type="module">
-import { loadPeer, peerIdFor, formatNumber, newNumber, visitLink, getMedia, toast, CallScreen, cleanNumber, validNumber, RING_URL } from './call-core.js?v=7';
+import { loadPeer, peerIdFor, formatNumber, newNumber, visitLink, getMedia, toast, CallScreen, cleanNumber, validNumber, RING_URL } from './call-core.js?v=8';
 const $ = id => document.getElementById(id);
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 
@@ -228,6 +229,15 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 // Calls when the app is closed: this phone signs up with our ringing server, which wakes it with a
 // notification when a visitor calls. Opening the app from that notification connects automatically.
 const b64 = s => { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+$('testpush').onclick = async () => {
+  $('testpush').disabled = true;
+  try {
+    const r = await fetch(RING_URL + '/api/ring', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ number, space: '(test)', kind: 'video' }) });
+    const d = await r.json().catch(() => ({}));
+    toast(r.ok ? 'Test sent. The alert should appear in a few seconds.' : (d.error || 'Test failed'));
+  } catch { toast('No internet connection'); }
+  setTimeout(() => { $('testpush').disabled = false; }, 4000);
+};
 function pushNote(text) { $('pushstate').hidden = !text; $('pushstate').textContent = text || ''; }
 async function enablePush() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
@@ -245,7 +255,7 @@ async function enablePush() {
     store.set('st-push-key', key);
     const r = await fetch(RING_URL + '/api/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ number, subscription: sub.toJSON() }) });
     if (!r.ok) throw Error('save');
-    pushNote('✓ Calls reach this phone even when the app is closed.');
+    pushNote('✓ Calls reach this phone even when the app is closed.'); $('testpush').hidden = false;
   } catch { pushNote('Calls only ring while the app is open (closed-app ringing isn’t available right now).'); }
 }
 async function disablePush() {
