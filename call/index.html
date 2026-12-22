@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>SpaceTwinz Calls</title>
-<link rel="stylesheet" href="app.css?v=9">
+<link rel="stylesheet" href="app.css?v=10">
 </head>
 <body>
 <header><img src="icon-192.png" alt=""><div><small>SPACETWINZ</small><h1>Calls for owners</h1></div></header>
@@ -75,7 +75,7 @@
 <footer>SpaceTwinz · Matwale Hub · East Africa – Uganda · Calls are end-to-end encrypted</footer>
 
 <script type="module">
-import { loadPeer, peerIdFor, formatNumber, newNumber, visitLink, getMedia, toast, CallScreen, cleanNumber, validNumber, RING_URL } from './call-core.js?v=9';
+import { loadPeer, peerIdFor, formatNumber, newNumber, visitLink, getMedia, toast, CallScreen, cleanNumber, validNumber, RING_URL } from './call-core.js?v=10';
 const $ = id => document.getElementById(id);
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 
@@ -125,6 +125,7 @@ function ring(on) {
 }
 
 async function goOnline() {
+  if (parked && document.hidden) return; // stepped off the line while in the background
   wantOnline = true; $('online').disabled = true; setStatus('warn', 'Connecting…');
   try {
     const Peer = await loadPeer();
@@ -140,7 +141,7 @@ async function goOnline() {
       c.on('data', d => { if (d?.type === 'get') c.send(statusMsg()); });
       c.on('close', () => watchers.delete(c)); c.on('error', () => watchers.delete(c));
     });
-    peer.on('disconnected', () => { if (wantOnline) { setStatus('warn', 'Reconnecting…'); try { peer.reconnect(); } catch {} } });
+    peer.on('disconnected', () => { if (wantOnline && !parked) { setStatus('warn', 'Reconnecting…'); try { peer.reconnect(); } catch {} } });
     peer.on('error', err => {
       if (err.type === 'unavailable-id') {
         if (fresh) { number = newNumber(); store.set('st-call-number', number); $('number').textContent = formatNumber(number); return goOnline(); }
@@ -200,7 +201,18 @@ $('online').onclick = async () => {
   try { wake = await navigator.wakeLock?.request('screen'); } catch {}
   goOnline();
 };
-document.addEventListener('visibilitychange', async () => { if (!document.hidden && wantOnline && !wake) { try { wake = await navigator.wakeLock?.request('screen'); } catch {} } });
+// When the app goes to the background the phone soon freezes it, but the number would stay "taken" and calls
+// would hang. So step off the line while hidden (calls then wake the phone via the ringing server) and
+// come straight back when the app is opened again. Never during a call or while it is ringing.
+var parked = false;
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) {
+    if (wantOnline && peer && !incoming && !screen.el.classList.contains('show')) { parked = true; try { peer.destroy(); } catch {} peer = null; }
+  } else {
+    if (parked && wantOnline) { parked = false; goOnline(); }
+    if (wantOnline && !wake) { try { wake = await navigator.wakeLock?.request('screen'); } catch {} }
+  }
+});
 
 $('saveown').onclick = () => {
   const n = cleanNumber($('own').value);

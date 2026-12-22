@@ -234,16 +234,19 @@ class TourVideoCall{
         const t0=performance.now();this.tick=setInterval(()=>{const x=Math.floor((performance.now()-t0)/1000);this.status('Live with the owner · '+Math.floor(x/60)+':'+String(x%60).padStart(2,'0'))},1000)});
       c.on('close',()=>setTimeout(()=>{if(c!==this.call)return;this.finish(this.live?'The owner ended the call':'The owner can\'t answer right now')},400));
     };
+    // Wake the owner's phone via the ringing server (app closed, or asleep in the background).
+    const wake=async()=>{
+      if(rang)return true;rang=true;let ok=false;
+      try{ok=(await fetch(RING_URL+'/api/ring',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({number:this.number,space:this.space,kind:this.voice?'voice':'video'})})).ok}catch{}
+      if(ok)this.status('Ringing the owner\'s phone…','The owner is opening the app');
+      return ok;
+    };
+    setTimeout(()=>{if(!this.live&&this.peer&&!this.peer.destroyed&&!this.el.hidden)wake()},6000);
     this.peer.on('error',async e=>{
       if(e.type!=='peer-unavailable')return this.finish('Could not connect the call');
       this.call=null;
       if(Date.now()>deadline)return this.finish('The owner didn\'t answer. Try WhatsApp instead');
-      if(!rang){
-        rang=true;let ok=false;
-        try{ok=(await fetch(RING_URL+'/api/ring',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({number:this.number,space:this.space,kind:this.voice?'voice':'video'})})).ok}catch{}
-        if(!ok)return this.finish('The owner is offline right now');
-        this.status('Ringing the owner\'s phone…','The owner is opening the app');
-      }
+      if(!rang&&!(await wake()))return this.finish('The owner is offline right now');
       setTimeout(dial,4000);
     });
     this.peer.on('open',()=>{
