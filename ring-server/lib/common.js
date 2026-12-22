@@ -12,9 +12,20 @@ const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 export let redis = url && token ? new Redis({ url, token }) : null;
 
-export const VAPID_PUBLIC = process.env.VAPID_PUBLIC_KEY || '';
-if (VAPID_PUBLIC && process.env.VAPID_PRIVATE_KEY) {
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:matwalehub@gmail.com', VAPID_PUBLIC, process.env.VAPID_PRIVATE_KEY);
+// Push keys: created automatically on first use and kept in the database, so no one handles a secret.
+let vapidPublic = '';
+export async function ensureVapid() {
+  if (vapidPublic) return vapidPublic;
+  if (!redis) return '';
+  let v = await redis.get('vapid');
+  if (!v) {
+    const fresh = webpush.generateVAPIDKeys();
+    await redis.set('vapid', JSON.stringify(fresh), { nx: true }); // first writer wins
+    v = await redis.get('vapid');
+  }
+  const k = typeof v === 'string' ? JSON.parse(v) : v;
+  webpush.setVapidDetails('mailto:matwalehub@gmail.com', k.publicKey, k.privateKey);
+  return (vapidPublic = k.publicKey);
 }
 export { webpush };
 

@@ -1,9 +1,9 @@
 // POST /api/ring {number, space, kind} -> wake every phone registered for that call number.
-import { cors, send, body, redis, webpush, cleanNumber, validNumber, limited, ipOf, VAPID_PUBLIC } from '../lib/common.js';
+import { cors, send, body, redis, webpush, cleanNumber, validNumber, limited, ipOf, ensureVapid } from '../lib/common.js';
 export default async function handler(req, res) {
   if (cors(req, res)) return;
   if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
-  if (!redis || !VAPID_PUBLIC) return send(res, 503, { error: 'Ringing server not set up' });
+  if (!redis || !(await ensureVapid().catch(() => ''))) return send(res, 503, { error: 'Ringing server not set up' });
   let b; try { b = await body(req); } catch { return send(res, 400, { error: 'Bad request' }); }
   const number = cleanNumber(b.number);
   if (!validNumber(number)) return send(res, 400, { error: 'Bad number' });
