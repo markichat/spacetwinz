@@ -1,0 +1,35 @@
+name: Build SpaceTwinz Calls (Android)
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - name: Check Firebase settings file
+        run: test -f android/app/google-services.json || (echo "::error::android/app/google-services.json is missing (download it from Firebase)"; exit 1)
+      - name: Build APK
+        working-directory: android
+        env: { BUILD_NUMBER: '${{ github.run_number }}' }
+        run: gradle --no-daemon assembleRelease
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk SpaceTwinzCalls.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: SpaceTwinzCalls, path: SpaceTwinzCalls.apk }
+      - name: Publish download link
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: SpaceTwinz Calls for Android (latest)
+          body: "Install on Android: download SpaceTwinzCalls.apk, open it, and allow installing from this source. Build ${{ github.run_number }}."
+          files: SpaceTwinzCalls.apk
+          make_latest: true

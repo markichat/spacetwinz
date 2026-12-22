@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1009015532793",
+    "project_id": "spacetwinz-calls",
+    "storage_bucket": "spacetwinz-calls.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1009015532793:android:76cc08f8fcfa6084cb8628",
+        "android_client_info": {
+          "package_name": "com.spacetwinz.calls"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBqtImaTnhcsMxUGUg-O97zYrlv2s6ea3I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
