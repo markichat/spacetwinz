@@ -21,6 +21,10 @@
     <p>Visitors in your virtual tour use this number to video call you.</p>
     <div class="number" id="number">…</div>
     <div class="row"><button class="soft" id="copy" type="button">Copy number</button><button class="soft" id="share" type="button">Share call link</button></div>
+    <details style="margin-top:12px"><summary class="hint" style="cursor:pointer">Use my phone number instead</summary>
+      <label for="own" style="margin-top:10px">Your phone number</label>
+      <div class="row"><input id="own" inputmode="tel" maxlength="16" placeholder="e.g. 0771 405 271" style="flex:2"><button class="soft" id="saveown" type="button">Save</button></div>
+    </details>
   </section>
 
   <section class="card">
@@ -59,12 +63,14 @@
 <footer>SpaceTwinz · Matwale Hub · East Africa – Uganda · Calls are end-to-end encrypted</footer>
 
 <script type="module">
-import { loadPeer, peerIdFor, formatNumber, newNumber, visitLink, getMedia, toast, CallScreen } from './call-core.js';
+import { loadPeer, peerIdFor, formatNumber, newNumber, visitLink, getMedia, toast, CallScreen, cleanNumber, validNumber } from './call-core.js';
 const $ = id => document.getElementById(id);
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 
 let number = store.get('st-call-number'), fresh = false;
-if (!number) { number = newNumber(); fresh = true; store.set('st-call-number', number); }
+const preset = cleanNumber(new URLSearchParams(location.search).get('number'));
+if (validNumber(preset)) { number = preset; store.set('st-call-number', number); }
+else if (!number) { number = newNumber(); fresh = true; store.set('st-call-number', number); }
 $('number').textContent = formatNumber(number);
 $('space').value = store.get('st-space-name') || '';
 $('space').oninput = () => store.set('st-space-name', $('space').value.trim());
@@ -160,6 +166,12 @@ $('online').onclick = async () => {
 };
 document.addEventListener('visibilitychange', async () => { if (!document.hidden && wantOnline && !wake) { try { wake = await navigator.wakeLock?.request('screen'); } catch {} } });
 
+$('saveown').onclick = () => {
+  const n = cleanNumber($('own').value);
+  if (!validNumber(n)) return toast('Enter a phone number (7 to 12 digits)');
+  number = n; fresh = false; store.set('st-call-number', number); $('number').textContent = formatNumber(number); $('own').value = '';
+  toast('Your call number is now ' + formatNumber(number)); if (wantOnline) goOnline();
+};
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(number); toast('Number copied'); } catch { toast('Your number: ' + formatNumber(number)); } };
 $('share').onclick = async () => {
   const url = visitLink(number), text = 'Video call me from my SpaceTwinz virtual tour';

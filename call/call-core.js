@@ -4,8 +4,10 @@
 export const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 export const APP_URL = new URL('./', import.meta.url).href;
 export const peerIdFor = n => 'spacetwinz-call-' + cleanNumber(n);
-export const cleanNumber = n => String(n || '').replace(/\D/g, '').slice(0, 7);
-export const formatNumber = n => { const d = cleanNumber(n); return d.length === 7 ? d.slice(0, 3) + ' ' + d.slice(3) : d; };
+// A call number is 7 digits (made automatically) or the owner's own phone number (up to 12 digits).
+export const cleanNumber = n => String(n || '').replace(/\D/g, '').slice(0, 12);
+export const validNumber = n => { const d = cleanNumber(n); return d.length >= 7 && d.length <= 12; };
+export const formatNumber = n => { const d = cleanNumber(n); if (d.length === 7) return d.slice(0, 3) + ' ' + d.slice(3); if (d.length === 10) return d.slice(0, 4) + ' ' + d.slice(4, 7) + ' ' + d.slice(7); return d; };
 export const newNumber = () => String(2000000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 8000000));
 export const visitLink = n => APP_URL + 'visit.html?n=' + cleanNumber(n);
 
