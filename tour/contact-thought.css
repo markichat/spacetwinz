@@ -72,3 +72,5 @@
 #tour-video[data-voice="1"] .tv-stage{aspect-ratio:auto;height:150px}
 #tour-video[data-voice="1"] .tv-remote,#tour-video[data-voice="1"] .tv-local,#tour-video[data-voice="1"] .tv-cam{display:none}
 #tour-video[data-voice="1"].live .tv-wait{display:flex}
+
+#availability[hidden]{display:none!important}

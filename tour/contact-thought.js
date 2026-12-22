@@ -54,7 +54,8 @@ export class ContactThought {
     const center=this.robot.group.position.clone().add(new THREE.Vector3(0,this.robot.rig.position.y*this.robot.baseScale,0));
     const point=center.clone().project(this.camera);
     const visible=point.z>-1&&point.z<1&&Math.abs(point.x)<1.25&&Math.abs(point.y)<1.25;
-    this.el.hidden=!visible;this.dots.forEach(dot=>dot.hidden=!visible);if(!visible)return;
+    // If Meraki can't be placed in 3D (basic mode), show the buttons beside the corner emoji instead.
+    if(!visible||document.body.classList.contains('basic-mode')){this.el.hidden=false;this.dots.forEach(dot=>dot.hidden=true);this.el.style.left=Math.max(14,innerWidth-this.el.offsetWidth-(innerWidth<500?150:175))+'px';this.el.style.top=(innerWidth<500?70:80)+'px';return;}
     const x=(point.x+1)*innerWidth/2,y=(1-point.y)*innerHeight/2;
     const up=new THREE.Vector3(0,1,0).applyQuaternion(this.camera.quaternion);
     const edge=center.clone().addScaledVector(up,this.robot.group.scale.x).project(this.camera);
