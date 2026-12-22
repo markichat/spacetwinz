@@ -52,7 +52,7 @@ $('space-sticker').textContent = P.propertyName;
 
 // ---------------- Matterport ----------------
 const iframe = $('showcase');
-iframe.src = `https://my.matterport.com/show/?m=${P.tourId}&play=1&qs=1&title=0&brand=0&help=0&fov=100&maxfov=100&nozoom=1&applicationKey=${P.sdkKey}`;
+iframe.src = `https://my.matterport.com/show/?m=${P.tourId}&play=1&qs=1&title=0&brand=0&help=0&nozoom=1&applicationKey=${P.sdkKey}`;
 
 async function loadSdk() {
   try {
@@ -196,7 +196,7 @@ tick();
   // Basic mode: Matterport only allows the SDK on approved domains (Production Mode). Until then the
   // plain tour still opens with Meraki in the corner, calls, Booked/Available and the aerial intro.
   console.warn('[guide] SDK not allowed here, using basic mode',error);
-  iframe.src=`https://my.matterport.com/show/?m=${P.tourId}&play=1&qs=1&title=0&brand=0&help=0&fov=100&maxfov=100&nozoom=1`;
+  iframe.src=`https://my.matterport.com/show/?m=${P.tourId}&play=1&qs=1&title=0&brand=0&help=0&nozoom=1`;
   document.body.classList.add('basic-mode');
   setStatus('Tour ready');$('startBtn').disabled=false;$('startBtn').textContent='Enter tour';
   $('startBtn').onclick=async()=>{
