@@ -6,6 +6,15 @@
 <title>Matwale Airbnb · Meraki</title>
 <style>
 html,body{margin:0;height:100%;background:#111;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif}#showcase{position:absolute;inset:0;width:100%;height:100%;border:0}#guide3d{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#start{position:absolute;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:#102e35c9;backdrop-filter:blur(5px);z-index:5;color:white;text-align:center;padding:16px}#start h1{font-size:34px;letter-spacing:-1px;margin:0}#start p{margin:0;max-width:340px;line-height:1.6;opacity:.85}#start button{background:#087e83;border:0;border-radius:28px;padding:15px 26px;color:white;font-size:16px;font-weight:600;cursor:pointer}#start button:disabled{background:#677b78;cursor:wait}
+#tour-contact{display:none;position:fixed;left:12px;bottom:max(14px,env(safe-area-inset-bottom));z-index:13;align-items:center;gap:10px;height:42px;padding:0 17px;background:#fafffcf7;color:#153e33;border:1px solid #fff;border-radius:24px;font:600 14px system-ui;box-shadow:0 4px 16px #122d3033}
+.started #tour-contact{display:flex}
+#tour-contact:after{content:'';width:7px;height:7px;border:solid currentColor;border-width:2px 2px 0 0;transform:translateY(2px) rotate(-45deg)}
+#tour-contact[aria-expanded=true]{color:#fff;background:#087e83}
+#tour-contact[aria-expanded=true]:after{transform:translateY(-2px) rotate(135deg)}
+body #meraki.small,body.contacts-open #meraki,body.contacts-open #availability{display:none!important}
+body #meraki:not(.small){bottom:calc(max(14px,env(safe-area-inset-bottom)) + 52px)}
+body #footsteps{left:130px;bottom:max(16px,env(safe-area-inset-bottom))}
+@media(max-width:340px){body #footsteps{padding:0 6px;left:124px}}
 </style>
 <script type="importmap">
 { "imports": {
@@ -23,9 +32,10 @@ html,body{margin:0;height:100%;background:#111;overflow:hidden;font-family:'Sego
 
 <div id="space-sticker" aria-label="Space name"></div>
 <div id="status">Loading tour…</div>
+<button id="tour-contact" type="button" aria-expanded="false" aria-controls="owner-thought">Contact</button>
 <div id="start">
   <h1 id="startTitle">Virtual tour</h1>
-  <p>Explore freely. Open Ask Meraki when you want guidance.</p>
+  <p>Explore freely. Tap Contact for calls, messages and bookings.</p>
   <button id="startBtn" disabled>Loading…</button>
 </div>
 
@@ -33,7 +43,7 @@ html,body{margin:0;height:100%;background:#111;overflow:hidden;font-family:'Sego
 import * as THREE from 'three';
 import { stage } from './meraki-stage.js?v=palms1';
 import { KioInteraction } from './kio-interaction.js';
-import { ContactThought } from './contact-thought.js?v=12';
+import { ContactThought } from './contact-thought.js?v=up1';
 import { addShareButton } from './share-tour.js?v=1';
 
 import { TourNavigation } from './navigation.js';
@@ -88,8 +98,17 @@ const contactThought = new ContactThought(robot,hud.camera,{propertyName:P.prope
 // The brain sends a mood with each answer; show it on Meraki's face and body.
 const MOOD_GESTURE={happy:'happy',thinking:'think',excited:'excited',sorry:'shrug'};
 window.addEventListener('meraki:mood',e=>{const g=MOOD_GESTURE[e.detail];if(g)robot.gesture(g,e.detail==='thinking'?20:3.2)});
-const kioInteraction = new KioInteraction(robot,hud.camera,{active:()=>started,onReact:()=>contactThought.toggle()});
-kioInteraction.button.setAttribute('aria-label',P.contact?'Contact owner through Meraki':'Ask Meraki for guidance');kioInteraction.button.title=P.contact?'Tap Meraki for owner contact':'Ask Meraki';kioInteraction.button.querySelector('span').textContent=P.contact?'Contact owner':'Ask Meraki';
+$('tour-contact').onclick=()=>contactThought.toggle();
+const kioInteraction = new KioInteraction(robot,hud.camera,{active:()=>started,onReact:()=>{
+ contactThought.hide(); guide?.toggle();
+}});
+function labelMeraki(){
+ const label=guide?'Ask Meraki':'Wave to Meraki';
+ kioInteraction.button.setAttribute('aria-label',label);
+ kioInteraction.button.title=label;
+ kioInteraction.button.querySelector('span').textContent=label;
+}
+labelMeraki();
 
 function resize() {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -180,7 +199,7 @@ tick();
   $('startBtn').onclick=async()=>{
    $('start').remove();
    if(P.location)await playAerial({...P.location,name:P.propertyName});
-   document.body.classList.add('started');greet();guide=startGuide(sdk,navigation,contactThought);
+   document.body.classList.add('started');greet();guide=startGuide(sdk,navigation,contactThought);labelMeraki();
    // Wide view: start fully zoomed out (Matterport's widest is 0.7) and return to it after every move.
    const WIDE=0.7,widen=async(n=8)=>{for(let i=0;i<n;i++){try{await sdk.Camera.zoomTo(WIDE);return}catch{await new Promise(r=>setTimeout(r,500))}}};
    widen();try{sdk.Sweep.current.subscribe(sw=>{if(sw?.sid)setTimeout(()=>widen(4),350)})}catch{}

@@ -6,8 +6,8 @@ const GLASS_CSS=`
 #owner-thought.call-fan{position:fixed;inset:auto;width:0;height:0;max-width:none;overflow:visible;background:none;box-shadow:none;border:none;padding:0;margin:0;animation:none;pointer-events:none;backdrop-filter:none;z-index:12}
 #owner-thought.call-fan .fan-title,#owner-thought.call-fan .thought-close{display:none}
 #owner-thought.call-fan .fan-row{display:contents}
-#owner-thought.call-fan .fan-btn{position:absolute;left:-35px;top:-42px;width:70px;height:84px;margin:0;padding:0;box-sizing:border-box;border:none;background:transparent;align-items:center;justify-content:center;gap:4px;opacity:0;animation:none;transform:translate3d(0,0,0) scale(.1) rotate(22deg);pointer-events:none;touch-action:manipulation;transition:transform .28s ease-in,opacity .21s ease-in;transition-delay:calc((2 - var(--i))*28ms)}
-#owner-thought.call-fan.unfold .fan-btn{transform:translate3d(var(--fan-x),var(--fan-y),0) scale(var(--fan-scale,1));opacity:1;pointer-events:auto;transition:transform .51s cubic-bezier(.19,1.4,.33,1),opacity .16s;transition-delay:calc(var(--i)*58ms)}
+#owner-thought.call-fan .fan-btn{position:absolute;left:-35px;top:-42px;width:70px;height:84px;margin:0;padding:0;box-sizing:border-box;border:none;background:transparent;align-items:center;justify-content:center;gap:4px;opacity:0;animation:none;transform:translate3d(0,0,0) scale(.35) rotate(0deg);pointer-events:none;touch-action:manipulation;transition:transform .28s ease-in,opacity .21s ease-in;transition-delay:calc((4 - var(--i))*16ms)}
+#owner-thought.call-fan.unfold .fan-btn{transform:translate3d(var(--fan-x),var(--fan-y),0) scale(var(--fan-scale,1));opacity:1;pointer-events:auto;transition:transform .36s cubic-bezier(.2,.85,.32,1),opacity .16s;transition-delay:calc(var(--i)*58ms)}
 #owner-thought.call-fan .fan-ic{flex:none;animation:none}
 #owner-thought.call-fan .fan-lb{box-sizing:border-box;border-radius:999px;white-space:nowrap}
 #owner-thought.call-fan .fan-note:not(:empty){position:absolute;left:var(--note-x);top:var(--note-y);transform:translate(-50%,-50%);width:max-content;max-width:166px;padding:7px 11px;margin:0;background:#ffffffed;border-radius:14px;color:#143432;font:600 12px system-ui;text-align:center}
@@ -59,7 +59,7 @@ export class ContactThought {
     this.robot=robot;this.camera=camera;this.open=false;
     this.el=document.createElement('aside');this.el.id='owner-thought';this.el.hidden=true;
     this.el.setAttribute('aria-label','Owner contact');this.el.setAttribute('aria-live','polite');
-    // Tapping Meraki fans out three animated buttons: Call (voice), Video, Direct (phone/WhatsApp).
+    // Contact actions rise above the stationary lower-left trigger.
     this.el.className='call-fan';
     this.el.innerHTML='<button class="thought-close" aria-label="Close">×</button><p class="fan-title">Talk to the owner</p><div class="fan-row">'
       +'<button type="button" class="fan-btn fan-call" style="--i:0"><span class="fan-ic" aria-hidden="true">📞</span><span class="fan-lb">Call</span></button>'
@@ -90,7 +90,7 @@ export class ContactThought {
     const sheet=document.createElement('style');sheet.textContent=GLASS_CSS;document.head.append(sheet);
     this.glassButtons=Array.from(this.el.querySelectorAll('.fan-btn'));
     this.glassButtons.forEach((button,index)=>paintGlass(button,index));
-    document.addEventListener('pointerdown',e=>{if(this.open&&!this.el.contains(e.target)&&!e.target.closest?.('#kio-action,#availability'))this.hide()},true);
+    document.addEventListener('pointerdown',e=>{if(this.open&&!this.el.contains(e.target)&&!e.target.closest?.('#tour-contact,#availability'))this.hide()},true);
     window.addEventListener('blur',()=>this.hide());
     this.el.querySelector('.fan-direct').addEventListener('click',()=>setTimeout(()=>this.hide(),0));
     this.el.addEventListener('keydown',e=>{
@@ -99,7 +99,7 @@ export class ContactThought {
       const buttons=this.glassButtons.filter(b=>!b.hidden);
       if(buttons.length)buttons[(buttons.indexOf(e.target)+buttons.length+(['ArrowDown','ArrowRight'].includes(e.key)?1:-1))%buttons.length].focus()
     });
-    window.addEventListener('keydown',event=>{if(event.key==='Escape'&&this.open){this.hide();document.getElementById('kio-action')?.focus({preventScroll:true})}});
+    window.addEventListener('keydown',event=>{if(event.key==='Escape'&&this.open){this.hide();document.getElementById('tour-contact')?.focus({preventScroll:true})}});
   }
   setOwner(n){
     n=String(n||'').replace(/\D/g,'').slice(0,12);this.video.number=n;this.availability.setNumber(n);
@@ -116,47 +116,46 @@ export class ContactThought {
   }
   show(){
     if(this.open)return;
-    this.open=true;clearTimeout(this.hideTimer);
+    this.open=true;document.body.classList.add('contacts-open');clearTimeout(this.hideTimer);
     this.el.hidden=false;this.el.inert=false;
     this.positionFan();
     this.el.getBoundingClientRect();
     this.el.classList.add('unfold');
+    this.glassButtons.find(b=>!b.hidden)?.focus({preventScroll:true});
 
-    document.getElementById('kio-action')?.setAttribute('aria-expanded','true');
+    document.getElementById('tour-contact')?.setAttribute('aria-expanded','true');
   }
   hide(){
     if(!this.open)return;
-    this.open=false;this.el.classList.remove('unfold');this.el.inert=true;
-    const trigger=document.getElementById('kio-action');
+    this.open=false;document.body.classList.remove('contacts-open');this.el.classList.remove('unfold');this.el.inert=true;
+    const trigger=document.getElementById('tour-contact');
     trigger?.setAttribute('aria-expanded','false');
     this.hideTimer=setTimeout(()=>{if(!this.open)this.el.hidden=true},matchMedia('(prefers-reduced-motion: reduce)').matches?0:360);
   }
   toggle(){this.open?this.hide():this.show()}
   update(active){if(!active){if(this.open)this.hide();return}if(this.open)this.positionFan()}
   positionFan(){
-    const rect=document.getElementById('kio-action')?.getBoundingClientRect();
-    const small=innerWidth<500;
-    const x=rect?.width?rect.left+rect.width/2:innerWidth-(small?82:100);
-    const y=rect?.height?rect.top+rect.height/2:(small?99:110);
-    const left=x>innerWidth/2,down=y<innerHeight/2;
-    const horiz=left?-1:1,vert=down?1:-1;
-    const scale=Math.min(1,Math.max(x,innerWidth-x)/300,Math.max(y,innerHeight-y)/310);
-    const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-    const screen=(x,y)=>[clamp(x,39,innerWidth-39),clamp(y,47,innerHeight-47)];
-    const d=small?137:148;
-    // Inner arc: Call, Video, Direct. Outer arc: Text, Book.
-    const layout=[[1,.05],[.72,.73],[.02,1.05],[1.6,.65],[.65,1.6]];
-    const prev=this.lastFrame,nowKey=[Math.round(x),Math.round(y),innerWidth,innerHeight].join(':');
-    if(prev===nowKey)return;
-    this.lastFrame=nowKey;
-    this.el.style.left=Math.round(x)+'px';this.el.style.top=Math.round(y)+'px';
+    const rect=document.getElementById('tour-contact')?.getBoundingClientRect();
+    if(!rect?.width)return;
+    const buttons=this.glassButtons.filter(b=>!b.hidden);
+    const x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+    const key=[x,y,innerWidth,innerHeight,buttons.length].join(':');
+    if(this.lastFrame===key)return;
+    this.lastFrame=key;
+    const space=Math.max(90,rect.top-78);
+    // Stack upward, adding columns only on short displays.
+    const rows=Math.max(1,Math.min(buttons.length,Math.floor(space/72)));
+    const cols=Math.ceil(buttons.length/rows);
+    const scale=Math.min(1,space/(rows*94),(innerWidth-x-6)/(Math.max(1,cols)*82));
+    this.el.style.left=x+'px';this.el.style.top=y+'px';
     this.el.style.setProperty('--fan-scale',scale);
-    this.glassButtons.forEach((btn,i)=>{
-      const [u,v]=layout[i], [tx,ty]=screen(x+horiz*u*d*scale,y+vert*v*d*scale);
-      btn.style.setProperty('--fan-x',(tx-x)+'px');btn.style.setProperty('--fan-y',(ty-y)+'px')
+    buttons.forEach((btn,i)=>{
+      btn.style.setProperty('--i',i);
+      btn.style.setProperty('--fan-x',Math.floor(i/rows)*82*scale+'px');
+      btn.style.setProperty('--fan-y',-(rect.height/2+10+(i%rows+.5)*94*scale)+'px');
     });
-    const [nx,ny]=screen(clamp(x+horiz*70,90,innerWidth-90),y+vert*90);
-    this.el.style.setProperty('--note-x',(nx-x)+'px');this.el.style.setProperty('--note-y',(ny-y)+'px');
+    this.el.style.setProperty('--note-x','38px');
+    this.el.style.setProperty('--note-y',-(rect.height/2+40+Math.min(rows,buttons.length)*94*scale)+'px');
   }
 }
 
@@ -442,3 +441,4 @@ class TourChat{
     if(scroll)this.log.scrollTop=this.log.scrollHeight;
   }
 }
+
