@@ -29,7 +29,7 @@ export async function recordReel({ video, maker, shape = 'vertical', name }) {
   const parts = []; rec.ondataavailable = e => e.data.size && parts.push(e.data);
   const done = new Promise(r => rec.onstop = r);
   try {
-    await maker.prepare(); // jump to the best starting point (not recorded)
+    await Promise.race([maker.prepare(), wait(8000)]); // jump to the best starting point (not recorded)
     const title = name || maker.name(), t0 = performance.now(), end = t0 + LENGTH * 1000;
     const draw = () => {
       const t = (performance.now() - t0) / 1000, sx = video.videoWidth / W, sy = video.videoHeight / H;
@@ -39,7 +39,7 @@ export async function recordReel({ video, maker, shape = 'vertical', name }) {
     };
     maker.robot?.gesture?.('excited', 3);
     rec.start(250); draw();
-    await maker.walk(end - 1900);
+    await Promise.race([maker.walk(end - 1900).catch(() => {}), wait(end - performance.now())]); // never longer than the reel
     const left = end - performance.now(); if (left > 0) await wait(left);
     rec.stop(); await done;
   } finally { if (rec.state === 'recording') rec.stop(); maker.exit(); }

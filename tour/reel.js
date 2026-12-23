@@ -1,5 +1,5 @@
 import {PROPERTY as P} from './property.js';
-import { SHAPES, canRecord, askForTab, tabVideo, recordReel, fileName, wait } from './reel-core.js?v=1';
+import { SHAPES, canRecord, askForTab, tabVideo, recordReel, fileName, wait } from './reel-core.js?v=2';
 
 // Meraki makes a 10-second walkthrough reel of the space for social media.
 // It records this browser tab (the visitor picks "This tab"), hides the buttons, walks forward through
@@ -93,23 +93,26 @@ export class ReelMaker {
 
   async walk(stopAt) {
     const sdk = this.sdk, steps = this.route?.steps || [];
+    // Every camera step has a time limit, so one stuck move can never hang the reel.
+    const limit = (p, ms) => Promise.race([Promise.resolve(p).catch(() => {}), wait(ms)]);
     for (const step of steps) {
       if (performance.now() > stopAt - 1800) break;
-      try { await this.nav.walkTo(step.sweep.sid, { x: -6, y: step.yaw }); } catch { break; }
+      await limit(this.nav.walkTo(step.sweep.sid, { x: -6, y: step.yaw }), 4500);
     }
     // Gentle look-around until the end card.
-    while (performance.now() < stopAt) { try { await sdk.Camera.rotate(14, 0, { speed: 9 }); } catch { await wait(300); } }
+    while (performance.now() < stopAt - 100) await limit(sdk.Camera.rotate(10, 0, { speed: 9 }), Math.min(1300, Math.max(100, stopAt - performance.now())));
   }
 
   // Jump (no animation) to the start of the planned route, facing the first move.
   async prepare() {
     const sdk = this.sdk; this.route = this.plan();
     const r = this.route, face = r.steps[0]?.yaw ?? 0;
+    const limit = (p, ms) => Promise.race([Promise.resolve(p).catch(() => {}), wait(ms)]);
     try {
-      if (r.start && r.start.sid !== this.nav.current?.sid) await sdk.Sweep.moveTo(r.start.sid, { transition: sdk.Sweep.Transition.INSTANT, rotation: { x: -6, y: face } });
-      else await sdk.Camera.setRotation({ x: -6, y: face }, { speed: 200 });
+      if (r.start && r.start.sid !== this.nav.current?.sid) await limit(sdk.Sweep.moveTo(r.start.sid, { transition: sdk.Sweep.Transition.INSTANT, rotation: { x: -6, y: face } }), 4000);
+      else await limit(sdk.Camera.setRotation({ x: -6, y: face }, { speed: 200 }), 2000);
     } catch {}
-    try { await sdk.Camera.zoomTo(0.7); } catch {}
+    await limit(sdk.Camera.zoomTo(0.7), 1500);
     await wait(700);
   }
 
