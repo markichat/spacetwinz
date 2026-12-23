@@ -39,6 +39,25 @@ export class Robot{
  round(head,silver,0,-.012,.177,.763,.55,.416,.68);
  round(head,trim,0,-.018,.215,.739,.526,.405,.68);
  round(head,new T.MeshPhysicalMaterial({color:0x03151f,roughness:.17,metalness:.33,clearcoat:1,clearcoatRoughness:.115,envMapIntensity:.43}),0,-.02,.25,.705,.493,.403,.68);
+ // The pack sits on the back of the torso and follows its banking motion.
+ const pack=node(body,0,-.53,-.395);pack.name="Flight backpack";
+ round(pack,trim,0,0,0,.286,.238,.17,.63);
+ round(pack,shell,0,0,-.054,.269,.219,.163,.62);
+ round(pack,dark,0,-.022,-.207,.218,.14,.031);
+ round(pack,silver,0,.048,-.229,.218,.081,.028);
+ round(pack,mint,0,-.025,-.258,.052,.032,.01);
+ arc(pack,silver,0,.199,-.11,.087,.056,.017);
+ this.jets=[];
+ for(const side of [-1,1]){
+  const pod=node(pack,side*.285,-.024,-.023);
+  round(pod,silver,0,0,0,.082,.196,.099,.79);
+  ring(pod,trim,-.134,.077,.018);
+  ring(pod,mint,-.165,.065,.014);
+  const plume=node(pod,0,-.18,0);
+  orb(plume,mint,0,-.089,0,.047,.123,.047);
+  const glow=halo(plume,0x43ffda,.48);glow.position.y=-.09;
+  this.jets.push(plume);
+ }
  this.parts=[];
  // A flush acoustic grille and polished power indicator.
  for(let i=-2;i<=2;i++)orb(body,dark,.025*i,-.563,.291-.004*Math.abs(i),.006,.009,.007);
@@ -85,8 +104,8 @@ export class Robot{
  gesture(name,seconds=2){this.mode=name;this.end=this.t+seconds}
  react(){this.gesture('wave');return 'wave'}
  setAttention(x,y){this.ax=clamp(x,-1,1);this.ay=clamp(y,-1,1)}
- update(dt,flying=false,reduced=false){
- this.t+=dt;const t=this.t,a=this.t<this.end?this.mode:'',wave=a==='wave'||a==='excited',listen=a==='think',rest=!flying&&!a;
+ update(dt,flying=false,reduced=false,travel=0){
+ this.t+=dt;const t=this.t,a=this.t<this.end?this.mode:'',wave=travel<.22&&(a==='wave'||a==='excited'),listen=travel<.22&&a==='think',rest=!flying&&!a;
  const k=reduced?1:1-Math.exp(-dt*10),lerp=(x,y)=>x+k*(y-x);
  if(this.wasFlying&&!flying)this.land=t;this.wasFlying=flying;
  const pulse=Math.min(1,(t-(this.land??-2))/1.2);
@@ -94,10 +113,14 @@ export class Robot{
  this.glow.material.opacity=flying?.06:.4+.48*(1-pulse)+(reduced?0:.09*sin(t*3));
  this.lift=lerp(this.lift,+flying);const f=this.lift,b=this.rig;
  b.position.y=.106*(f-1)+(reduced?0:.012*sin(t*3)+f*.045*sin(t*4));
+ this.jets.forEach((jet,i)=>{
+  jet.visible=f>.03&&!reduced;
+  jet.scale.y=f*(.4+travel*.93)*(.94+.06*sin(18*t+i));
+ });
  const bank=flying&&(!a||a==="balance")&&!reduced?(a==="balance"?.14:.075)*sin(t*2.5):0; b.rotation.z=lerp(b.rotation.z,bank+(wave?.042:0));
  this.head.rotation.z=lerp(this.head.rotation.z,listen?-.245:wave?.13:reduced?0:.038*sin(t*1.7));
- this.head.rotation.y=lerp(this.head.rotation.y,this.ax*.23+bank*1.5);
- this.head.rotation.x=lerp(this.head.rotation.x,-this.ay*.16+(listen?.08:0));
+ this.head.rotation.y=lerp(this.head.rotation.y,0);
+ this.head.rotation.x=lerp(this.head.rotation.x,listen?.08:0);
  this.mouth.scale.y=listen?.29:this.talking?.67+.32*sin(t*19):.91;
  for(const {s,arm,eye,happy,foot,hand} of this.parts){
  happy.visible=a==='happy'||a==='excited'||(rest&&t%9>7.5);
@@ -105,14 +128,14 @@ export class Robot{
  foot.rotation.x=lerp(foot.rotation.x,-1.48+f*1.83);
  // Mirror the forearms about the centreline. Counter-roll keeps the hands level.
  const up=wave&&s<0||listen&&s>0;
- const spread=up?1.19:wave||listen?.86:.768+f*.072;
+ const spread=up?1.19:wave||listen?.86:.768+f*.072-.22*travel;
  const baseY=-.435+(reduced?0:.019*sin(t*3));
  const angle=up?2.86:wave||listen?1.22:a==='shrug'?1.47:.67+f*.35;
  arm.position.x=lerp(arm.position.x,s*spread);
  arm.position.y=lerp(arm.position.y,up?.061:baseY-s*bank*1.16);
  arm.rotation.z=lerp(arm.rotation.z,s*angle-bank);
  hand.rotation.z=lerp(hand.rotation.z,wave&&up&&!reduced?.58*sin(t*9):0);
- arm.rotation.x=lerp(arm.rotation.x,up?-.14:-.31);
+ arm.rotation.x=lerp(arm.rotation.x,up?-.14:-.31+travel*1.25);
 
  }
  }

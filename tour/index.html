@@ -31,7 +31,7 @@ html,body{margin:0;height:100%;background:#111;overflow:hidden;font-family:'Sego
 
 <script type="module">
 import * as THREE from 'three';
-import { stage } from './meraki-stage.js';
+import { stage } from './meraki-stage.js?v=flight1';
 import { KioInteraction } from './kio-interaction.js';
 import { ContactThought } from './contact-thought.js?v=12';
 import { addShareButton } from './share-tour.js?v=1';
@@ -138,7 +138,10 @@ function onPose(pose){
   inside=!pose.mode||String(pose.mode).toLowerCase().includes('inside');
 }
 const clock=new THREE.Clock();
-let airborne=0;
+let airborne=0,welcome=0;
+function greet(){
+ started=true;robot.react();welcome=2.55;
+}
 function tick(){
  const dt=Math.min(clock.getDelta(),.1);
  if(!haveProjection)camera.updateProjectionMatrix();
@@ -151,10 +154,13 @@ function tick(){
  const point=puck&&new THREE.Vector3(puck.x,puck.y+.85,puck.z).project(camera);
  const ahead=point&&navigation.current?.sid!==window.merakiLead.sid&&Math.abs(point.x)<.76&&Math.abs(point.y)<.7&&Math.abs(point.z)<1;
  const size=Math.min(innerWidth<530?40:55,innerHeight*.115,innerWidth*.115);
- const homeX=innerWidth-size*1.65-12,homeY=innerHeight-size*1.42-72;
- const fly=inside&&!reduced&&!contactThought.open&&(!!ahead||airborne>0);
- const x=fly?(ahead?(point.x+1)*innerWidth/2:innerWidth*.72):homeX;
- const y=fly?(ahead?(1-point.y)*innerHeight/2:innerHeight*.45):homeY;
+ const homeX=innerWidth-size*1.65-12,homeY=size*1.42+24;
+ if(contactThought.open||moving||ahead||reduced)welcome=0;
+ const greetFlight=welcome>0&&welcome<2.32;
+ welcome=Math.max(0,welcome-dt);
+ const fly=inside&&!reduced&&!contactThought.open&&(!!ahead||airborne>0||greetFlight);
+ const x=fly?(ahead?(point.x+1)*innerWidth/2:innerWidth*(greetFlight?.55:.72)):homeX;
+ const y=fly?(ahead?(1-point.y)*innerHeight/2:innerHeight*(greetFlight?.43:.45)):homeY;
  navigation?.update(started&&inside,clock.elapsedTime);
  renderer.render(scene,camera);
  robot.talking=!!window.speechSynthesis?.speaking;
@@ -174,7 +180,7 @@ tick();
   $('startBtn').onclick=async()=>{
    $('start').remove();
    if(P.location)await playAerial({...P.location,name:P.propertyName});
-   document.body.classList.add('started');started=true;robot.react();guide=startGuide(sdk,navigation,contactThought);
+   document.body.classList.add('started');greet();guide=startGuide(sdk,navigation,contactThought);
    // Wide view: start fully zoomed out (Matterport's widest is 0.7) and return to it after every move.
    const WIDE=0.7,widen=async(n=8)=>{for(let i=0;i<n;i++){try{await sdk.Camera.zoomTo(WIDE);return}catch{await new Promise(r=>setTimeout(r,500))}}};
    widen();try{sdk.Sweep.current.subscribe(sw=>{if(sw?.sid)setTimeout(()=>widen(4),350)})}catch{}
@@ -189,7 +195,7 @@ tick();
   $('startBtn').onclick=async()=>{
    $('start').remove();
    if(P.location)await playAerial({...P.location,name:P.propertyName});
-   document.body.classList.add('started');started=true;robot.react();
+   document.body.classList.add('started');greet();
   };
  }
 })();
