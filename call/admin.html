@@ -68,6 +68,47 @@ button,.btn{background:#fff;color:#000}
 footer{color:#6f6f6f}
 header img{filter:grayscale(1) brightness(1.15)}
 td small a{color:#fff!important}
+
+/* Spaces library (Matterport-style) */
+.lib{padding:18px 18px 20px}
+.libtop{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.libtop h2{margin:0;flex:1 1 auto;font-size:22px}.libtop .count{font-size:14px;color:var(--muted);font-weight:600;margin-left:6px}
+.libsearch{flex:2 1 220px}.libsearch input{min-height:42px;font:500 15px 'Segoe UI',system-ui,sans-serif;border-radius:22px;padding:0 16px}
+#libsort{min-height:42px;border-radius:22px;padding:0 12px;font:600 14px 'Segoe UI',system-ui,sans-serif}
+.libview{display:flex;gap:4px}.libview button{min-height:42px;width:44px;padding:0;font-size:18px;border-radius:12px}
+.libview button.on{background:#fff;color:#000}
+#libadd{min-height:42px;padding:0 18px;font-size:14px}
+.libbody{display:grid;grid-template-columns:190px 1fr;gap:18px}
+.folders{display:flex;flex-direction:column;gap:2px}
+.folders button{justify-content:space-between;min-height:38px;padding:0 12px;border-radius:10px;background:transparent;color:#cfcfcf;font:600 14px 'Segoe UI',system-ui,sans-serif;border:0;width:100%}
+.folders button:hover{background:#1c1c1c}.folders button.on{background:#fff;color:#000}
+.folders button span{font-weight:500;opacity:.7}.folders hr{border:0;border-top:1px solid #262626;margin:8px 0}
+.folders .flabel{font-size:11px;letter-spacing:1.2px;color:#777;padding:6px 12px 2px;text-transform:uppercase}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;align-content:start}
+.sp{position:relative;background:#0a0a0a;border:1px solid #262626;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;transition:border-color .15s,transform .15s}
+.sp:hover{border-color:#6a6a6a;transform:translateY(-2px)}
+.sp .thumb{position:relative;display:block;aspect-ratio:16/9;background:#1a1a1a center/cover no-repeat}
+.sp .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.sp .b3d{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.65);color:#fff;font:800 11px 'Segoe UI',system-ui,sans-serif;letter-spacing:1px;padding:4px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.35)}
+.sp .st{position:absolute;right:10px;top:10px;font:700 11px 'Segoe UI',system-ui,sans-serif;padding:4px 9px;border-radius:12px;background:rgba(0,0,0,.65);color:#fff;border:1px solid rgba(255,255,255,.35)}
+.sp .st.booked{background:#fff;color:#000}
+.sp .info{padding:11px 12px 12px;display:grid;grid-template-columns:1fr auto;gap:2px 8px}
+.sp .nm{font-weight:700;font-size:15px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp .meta{grid-column:1;font-size:12.5px;color:#9a9a9a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp .more{grid-row:1/3;grid-column:2;align-self:center;min-height:34px;width:34px;padding:0;border-radius:50%;background:transparent;color:#fff;border:1px solid #333;font-size:18px;line-height:1}
+.sp .more:hover{background:#1f1f1f}
+.menu{position:absolute;right:10px;bottom:52px;z-index:5;background:#fff;color:#000;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.6);padding:6px;min-width:190px;display:flex;flex-direction:column}
+.menu[hidden]{display:none}
+.menu a,.menu button{display:flex;justify-content:flex-start;gap:10px;min-height:38px;padding:0 12px;border-radius:8px;background:transparent;color:#000;font:600 14px 'Segoe UI',system-ui,sans-serif;text-decoration:none;border:0;width:100%}
+.menu a:hover,.menu button:hover{background:#eee}
+.grid.list{grid-template-columns:1fr;gap:8px}
+.grid.list .sp{flex-direction:row;align-items:center}
+.grid.list .sp .thumb{width:150px;flex:none;aspect-ratio:16/9}
+.grid.list .sp .info{flex:1;padding:8px 14px}
+.grid.list .sp .b3d{display:none}.grid.list .menu{bottom:auto;top:46px}
+.libempty{grid-column:1/-1;color:#9a9a9a;padding:30px;text-align:center;border:1px dashed #333;border-radius:14px}
+dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:600 16px 'Segoe UI',system-ui,sans-serif}
+@media(max-width:760px){.libbody{grid-template-columns:1fr}.folders{flex-direction:row;overflow-x:auto;gap:6px}.folders button{width:auto;white-space:nowrap;gap:8px}.folders hr,.folders .flabel{display:none}.grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}}
 </style>
 </head>
 <body>
@@ -80,9 +121,23 @@ td small a{color:#fff!important}
     <div class="tile"><b id="t-booked">0</b><span>Booked</span></div>
   </div>
 
+  <section class="card lib" id="library" aria-labelledby="libhead">
+    <div class="libtop">
+      <h2 id="libhead">Spaces <span class="count" id="libcount"></span></h2>
+      <div class="libsearch"><input id="libq" type="search" placeholder="Search spaces, places, IDs…" aria-label="Search spaces"></div>
+      <select id="libsort" aria-label="Sort spaces"><option value="new">Recently added</option><option value="old">Oldest first</option><option value="az">Name A–Z</option><option value="za">Name Z–A</option></select>
+      <div class="libview" role="group" aria-label="View"><button type="button" class="soft on" id="v-grid" aria-pressed="true" title="Grid">▦</button><button type="button" class="soft" id="v-list" aria-pressed="false" title="List">☰</button></div>
+      <button type="button" id="libadd">+ Add space</button>
+    </div>
+    <div class="libbody">
+      <nav class="folders" aria-label="Folders" id="folders"></nav>
+      <div id="libitems" class="grid" aria-live="polite"></div>
+    </div>
+  </section>
+
   <section class="card">
     <div class="bar">
-      <h2>Spaces and owners <span id="dirty" class="dirty" hidden>· unpublished changes</span></h2>
+      <h2>Calls &amp; owners <span id="dirty" class="dirty" hidden>· unpublished changes</span></h2>
       <button class="soft" id="add" type="button">+ Add space</button>
       <button id="publish" type="button">Publish to tours</button>
     </div>
@@ -119,9 +174,11 @@ td small a{color:#fff!important}
   <form method="dialog" id="form">
     <h2 id="dlgtitle">Space</h2>
     <div class="field"><label for="f-name">Space name</label><input id="f-name" required maxlength="80"></div>
+    <div class="field"><label for="f-type">Type of space</label><select id="f-type"><option>Residential</option><option>Hospitality</option><option>Education</option><option>Commercial</option><option>Events &amp; venues</option><option>Religious &amp; heritage</option><option>Other</option></select></div>
     <div class="field"><label for="f-where">Location</label><input id="f-where" maxlength="80" placeholder="e.g. Mukono"></div>
     <div class="field"><label for="f-maps">Google Maps link (shows a 📍 location button in the tour)</label><input id="f-maps" type="url" inputmode="url" maxlength="400" placeholder="https://maps.app.goo.gl/…"></div>
     <div class="field"><label for="f-tour">Matterport tour link or ID</label><input id="f-tour" required placeholder="https://my.matterport.com/show/?m=…"></div>
+    <div class="field"><label for="f-slug">Short address: tours.spacetwinz.com/<b id="f-slugshow">…</b>/</label><input id="f-slug" maxlength="40" placeholder="e.g. matwale" pattern="[a-z0-9-]*" autocapitalize="off" spellcheck="false"></div>
     <div class="field"><label for="f-owner">Owner name (private, stays on this device)</label><input id="f-owner" maxlength="80"></div>
     <div class="field"><label for="f-number">Owner phone / call number</label><input id="f-number" inputmode="tel" maxlength="16" placeholder="e.g. 0771 405 271"></div>
     <p class="note" id="f-err" role="alert"></p>
@@ -178,6 +235,7 @@ function render() {
       </div></td></tr>`;
   }).join('') || '<tr><td colspan="6" class="note">No spaces yet. Tap “Add space”.</td></tr>';
   document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => edit(+b.dataset.edit));
+  renderLibrary();
   document.querySelectorAll('[data-reel]').forEach(b => b.onclick = () => makeReels([spaces[+b.dataset.reel]]));
   const vals = spaces.map(s => live.get(cleanNumber(s.number))).filter(Boolean);
   $('t-spaces').textContent = spaces.length;
@@ -213,12 +271,16 @@ setInterval(watchAll, 20000); // re-check offline owners
 // Add / edit
 let editing = -1;
 function edit(i) {
-  editing = i; const s = spaces[i] || { name: '', where: '', tourId: '', number: '', maps: '' };
+  editing = i; const s = spaces[i] || { name: '', where: '', tourId: '', number: '', maps: '', type: 'Residential', slug: '' };
   $('dlgtitle').textContent = i < 0 ? 'Add a space' : 'Edit space';
-  $('f-name').value = s.name; $('f-where').value = s.where || ''; $('f-maps').value = s.maps || ''; $('f-tour').value = s.tourId; $('f-owner').value = owners[s.tourId] || ''; $('f-number').value = formatNumber(s.number);
+  $('f-name').value = s.name; $('f-where').value = s.where || ''; $('f-maps').value = s.maps || ''; $('f-type').value = s.type || 'Residential'; $('f-slug').value = s.slug || ''; $('f-slugshow').textContent = s.slug || '…'; $('f-slug').dataset.touched = s.slug ? '1' : ''; $('f-tour').value = s.tourId; $('f-owner').value = owners[s.tourId] || ''; $('f-number').value = formatNumber(s.number);
   $('f-delete').hidden = i < 0; $('f-err').textContent = ''; $('dlg').showModal(); $('f-name').focus();
 }
 $('add').onclick = () => edit(-1);
+$('libadd').onclick = () => edit(-1);
+const slugify = t => String(t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+$('f-name').addEventListener('input', () => { if (!$('f-slug').dataset.touched) { $('f-slug').value = slugify($('f-name').value); $('f-slugshow').textContent = $('f-slug').value || '…'; } });
+$('f-slug').addEventListener('input', () => { $('f-slug').dataset.touched = '1'; $('f-slug').value = $('f-slug').value.toLowerCase().replace(/[^a-z0-9-]/g, ''); $('f-slugshow').textContent = $('f-slug').value || '…'; });
 $('f-cancel').onclick = () => $('dlg').close();
 $('f-delete').onclick = () => { if (!confirm('Remove “' + spaces[editing].name + '” from the dashboard? Its tour will stop showing the call button after you publish.')) return; delete owners[spaces[editing].tourId]; spaces.splice(editing, 1); $('dlg').close(); saveDraft(); };
 $('form').onsubmit = e => {
@@ -230,7 +292,10 @@ $('form').onsubmit = e => {
   if (spaces.some((s, i) => i !== editing && s.tourId === tourId)) return $('f-err').textContent = 'That tour is already on the list.';
   const maps = $('f-maps').value.trim();
   if (maps && !goodMaps(maps)) return $('f-err').textContent = 'Paste a Google Maps link (from Share › Copy link in Google Maps).';
-  const s = { tourId, name: $('f-name').value.trim(), where: $('f-where').value.trim(), number: num };
+  const slug = ($('f-slug').value.trim() || slugify($('f-name').value)).toLowerCase();
+  if (!/^[a-z0-9-]{2,40}$/.test(slug)) return $('f-err').textContent = 'Short address: use small letters, numbers and dashes only.';
+  if (['call', 'tour', 'bots', 'spaces'].includes(slug) || spaces.some((x, k) => k !== editing && x.slug === slug)) return $('f-err').textContent = 'That short address is already used. Pick another.';
+  const s = { tourId, name: $('f-name').value.trim(), where: $('f-where').value.trim(), number: num, type: $('f-type').value, slug, added: spaces[editing]?.added || new Date().toISOString().slice(0, 10) };
   if (maps) s.maps = maps;
   if (editing >= 0 && spaces[editing].tourId !== tourId) delete owners[spaces[editing].tourId];
   if ($('f-owner').value.trim()) owners[tourId] = $('f-owner').value.trim(); else delete owners[tourId];
@@ -260,6 +325,63 @@ $('publish').onclick = async () => {
   catch (e) { toast('Could not publish: ' + e.message); }
   finally { $('publish').disabled = false; $('publish').textContent = 'Publish to tours'; }
 };
+// ---- Spaces library: every space we have, arranged like Matterport's Spaces page ----
+const TOURS_HOST = 'https://tours.spacetwinz.com';
+const tourLink = s => s.slug ? `${TOURS_HOST}/${s.slug}/` : `${TOURS_HOST}/?m=${encodeURIComponent(s.tourId)}`;
+const thumb = id => `https://my.matterport.com/api/v2/player/models/${encodeURIComponent(id)}/thumb?width=640`;
+const lib = { folder: ls.get('st-lib-folder') || 'all', q: '', sort: ls.get('st-lib-sort') || 'new', view: ls.get('st-lib-view') || 'grid' };
+$('libsort').value = lib.sort;
+$('libq').oninput = () => { lib.q = $('libq').value.trim().toLowerCase(); renderLibrary(); };
+$('libsort').onchange = () => { lib.sort = $('libsort').value; ls.set('st-lib-sort', lib.sort); renderLibrary(); };
+for (const v of ['grid', 'list']) $('v-' + v).onclick = () => { lib.view = v; ls.set('st-lib-view', v); renderLibrary(); };
+function liveOf(s) { const n = cleanNumber(s.number), L = n ? live.get(n) : null; return L?.state === 'online' ? (L.status === 'booked' ? 'booked' : 'available') : ''; }
+function renderLibrary() {
+  const items = spaces.map((s, i) => ({ s, i }));
+  const types = [...new Set(spaces.map(s => s.type || 'Other'))].sort();
+  const places = [...new Set(spaces.map(s => (s.where || '').split(',').pop().trim()).filter(Boolean))].sort();
+  const count = f => items.filter(f).length;
+  const F = [['all', 'All spaces', () => true], ['recent', 'Added this month', ({ s }) => (s.added || '') >= new Date(Date.now() - 31 * 864e5).toISOString().slice(0, 10)],
+    ['calls', 'With calls', ({ s }) => !!cleanNumber(s.number)], ['map', 'With map pin', ({ s }) => !!s.maps]];
+  const folders = [...F, ...types.map(t => ['type:' + t, t, ({ s }) => (s.type || 'Other') === t]), ...places.map(p => ['place:' + p, p, ({ s }) => (s.where || '').includes(p)])];
+  if (!folders.some(f => f[0] === lib.folder)) lib.folder = 'all';
+  const btn = ([k, label, f]) => `<button type="button" data-f="${esc(k)}" class="${k === lib.folder ? 'on' : ''}">${esc(label)} <span>${count(f)}</span></button>`;
+  $('folders').innerHTML = F.map(btn).join('') + (types.length ? '<hr><div class="flabel">Type</div>' + folders.filter(f => f[0].startsWith('type:')).map(btn).join('') : '')
+    + (places.length ? '<hr><div class="flabel">Location</div>' + folders.filter(f => f[0].startsWith('place:')).map(btn).join('') : '');
+  $('folders').querySelectorAll('button').forEach(b => b.onclick = () => { lib.folder = b.dataset.f; ls.set('st-lib-folder', lib.folder); renderLibrary(); });
+  const ff = folders.find(f => f[0] === lib.folder)[2];
+  let list = items.filter(ff).filter(({ s }) => !lib.q || [s.name, s.where, s.tourId, s.type, s.slug, owners[s.tourId]].some(v => String(v || '').toLowerCase().includes(lib.q)));
+  const by = { new: (a, b) => (b.s.added || '').localeCompare(a.s.added || '') || b.i - a.i, old: (a, b) => (a.s.added || '').localeCompare(b.s.added || '') || a.i - b.i, az: (a, b) => a.s.name.localeCompare(b.s.name), za: (a, b) => b.s.name.localeCompare(a.s.name) };
+  list.sort(by[lib.sort]);
+  $('libcount').textContent = list.length === spaces.length ? spaces.length : `${list.length} of ${spaces.length}`;
+  $('libitems').className = lib.view === 'list' ? 'grid list' : 'grid';
+  $('v-grid').classList.toggle('on', lib.view === 'grid'); $('v-grid').setAttribute('aria-pressed', lib.view === 'grid');
+  $('v-list').classList.toggle('on', lib.view === 'list'); $('v-list').setAttribute('aria-pressed', lib.view === 'list');
+  $('libitems').innerHTML = list.map(({ s, i }) => {
+    const st = liveOf(s), when = s.added ? new Date(s.added + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    return `<article class="sp">
+      <a class="thumb" href="${esc(tourLink(s))}" target="_blank" rel="noopener" aria-label="Open ${esc(s.name)} tour"><img loading="lazy" alt="" src="${esc(thumb(s.tourId))}"><span class="b3d">3D</span>${st ? `<span class="st ${st}">${st === 'booked' ? 'Booked' : 'Available'}</span>` : ''}</a>
+      <div class="info"><div class="nm" title="${esc(s.name)}">${esc(s.name)}</div>
+        <button type="button" class="more" data-menu="${i}" aria-label="More for ${esc(s.name)}" aria-expanded="false">⋯</button>
+        <div class="meta">${esc([s.type, s.where].filter(Boolean).join(' · ') || s.tourId)}${when ? ' · ' + esc(when) : ''}</div></div>
+      <div class="menu" id="menu-${i}" hidden>
+        <a href="${esc(tourLink(s))}" target="_blank" rel="noopener">↗ Open tour</a>
+        <button type="button" data-copy="${i}">🔗 Copy link</button>
+        <button type="button" data-ed="${i}">✎ Edit details</button>
+        ${s.maps ? `<a href="${esc(s.maps)}" target="_blank" rel="noopener">📍 Google Maps</a>` : ''}
+        ${reelOf(s) ? `<a href="${esc(reelOf(s).url)}" download="${esc(reelOf(s).file)}">⬇ Download reel</a>` : ''}
+        <button type="button" data-mk="${i}">🎬 Make reel</button>
+        <a href="https://my.matterport.com/show/?m=${encodeURIComponent(s.tourId)}" target="_blank" rel="noopener">Matterport original</a>
+      </div></article>`;
+  }).join('') || `<p class="libempty">${spaces.length ? 'No spaces match.' : 'No spaces yet. Tap “+ Add space”.'}</p>`;
+  const box = $('libitems'), close = () => box.querySelectorAll('.menu').forEach(m => { m.hidden = true; m.parentElement.querySelector('.more')?.setAttribute('aria-expanded', 'false'); });
+  box.querySelectorAll('[data-menu]').forEach(b => b.onclick = e => { e.stopPropagation(); const m = $('menu-' + b.dataset.menu), open = m.hidden; close(); m.hidden = !open; b.setAttribute('aria-expanded', open); });
+  box.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { const s = spaces[+b.dataset.copy]; try { await navigator.clipboard.writeText(tourLink(s)); toast('Link copied: ' + tourLink(s)); } catch { prompt('Copy this link', tourLink(s)); } close(); });
+  box.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { close(); edit(+b.dataset.ed); });
+  box.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => { close(); makeReels([spaces[+b.dataset.mk]]); });
+}
+document.addEventListener('click', e => { if (!e.target.closest?.('.menu,.more')) document.querySelectorAll('#libitems .menu').forEach(m => m.hidden = true); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('#libitems .menu').forEach(m => m.hidden = true); });
+
 // ---- Reels: Meraki records a 10-second walkthrough of each space for social media ----
 // Kept on this computer (browser storage); with GitHub connected, also saved to the website (call/reels/).
 const shape = () => $('reelshape').value;

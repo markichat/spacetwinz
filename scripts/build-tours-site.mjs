@@ -18,14 +18,20 @@ fs.writeFileSync(indexFile, html);
 fs.copyFileSync('call/spaces.json', path.join(out, 'spaces.json'));
 
 const catalog = JSON.parse(fs.readFileSync('tour/property.js', 'utf8').match(/const catalog=(\[.*?\]);/s)[1]);
-for (const t of catalog) {
-  if (!/^[a-z0-9-]+$/.test(t.slug)) throw Error('Bad slug ' + t.slug);
-  fs.mkdirSync(path.join(out, t.slug), { recursive: true });
-  fs.writeFileSync(path.join(out, t.slug, 'index.html'), html);
+const listed = JSON.parse(fs.readFileSync('call/spaces.json', 'utf8')).spaces || [];
+const pages = new Map();
+for (const t of [...catalog, ...listed]) if (t.slug && t.tourId) pages.set(t.slug, t);
+const reserved = new Set(['call', 'bots', 'tour', 'spaces']);
+for (const [slug, t] of pages) {
+  if (!/^[a-z0-9-]{2,40}$/.test(slug) || reserved.has(slug) || !/^[A-Za-z0-9]{6,20}$/.test(t.tourId)) { console.warn('Skipping bad short address', slug); continue; }
+  const j = v => JSON.stringify(v).replace(/</g, '\\u003c');
+  const tag = `<script>window.ST_TOUR=${j(t.tourId)};window.ST_SLUG=${j(slug)};window.ST_NAME=${j(t.name || '')}</script>`;
+  fs.mkdirSync(path.join(out, slug), { recursive: true });
+  fs.writeFileSync(path.join(out, slug, 'index.html'), html.replace('<base href="/">', '<base href="/">\n' + tag));
 }
 // The owner app, dashboard and call page live at /call/ on the same site.
 fs.cpSync('call', path.join(out, 'call'), { recursive: true });
 const admin = path.join(out, 'call', 'admin.html');
 fs.writeFileSync(admin, fs.readFileSync(admin, 'utf8').replaceAll('../tour/', '../'));
 fs.writeFileSync(path.join(out, '404.html'), '<meta charset="utf-8"><title>Space Twinz</title><p>Tour not found. <a href="https://spacetwinz.com/">Explore Space Twinz</a></p>');
-console.log('Built', out, 'with', catalog.map(t => '/' + t.slug + '/').join(' '));
+console.log('Built', out, 'with', [...pages.keys()].map(s => '/' + s + '/').join(' '));

@@ -6,25 +6,37 @@
       "name": "Matwale Airbnb",
       "where": "Mukono",
       "number": "0771405271",
-      "maps": "https://maps.app.goo.gl/nnGF7phUARJVfiiH7"
+      "maps": "https://maps.app.goo.gl/nnGF7phUARJVfiiH7",
+      "type": "Hospitality",
+      "slug": "matwale",
+      "added": "2026-09-20"
     },
     {
       "tourId": "AXGWGTXQXgP",
       "name": "Uganda Martyrs University",
       "where": "Nkozi",
-      "number": ""
+      "number": "",
+      "type": "Education",
+      "slug": "umu",
+      "added": "2026-10-05"
     },
     {
       "tourId": "ynEeWje4BpL",
       "name": "Sierra Café · Reception & Hall",
       "where": "Kenya Road, Tororo",
-      "number": "0771405271"
+      "number": "0771405271",
+      "type": "Hospitality",
+      "slug": "sierra-reception",
+      "added": "2026-11-20"
     },
     {
       "tourId": "zd9mKnrW6T7",
       "name": "Sierra Café · Double Room",
       "where": "Kenya Road, Tororo",
-      "number": ""
+      "number": "",
+      "type": "Hospitality",
+      "slug": "sierra-double",
+      "added": "2026-11-20"
     }
   ]
 }
