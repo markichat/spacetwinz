@@ -233,7 +233,8 @@ function render() {
         <a class="btn soft" href="../tour/?m=${encodeURIComponent(s.tourId)}" target="_blank" rel="noopener">Tour</a>
         ${n ? `<a class="btn soft" href="visit.html?n=${n}&space=${encodeURIComponent(s.name)}" target="_blank" rel="noopener">Test call</a>` : ''}
         ${reelLink(s)}
-        <button class="soft" type="button" data-reel="${i}" title="Record a 10-second walkthrough reel">🎬 ${reelOf(s) ? 'Redo reel' : 'Make reel'}</button>
+        <a class="btn soft" href="../tour/?m=${encodeURIComponent(s.tourId)}&record=1" target="_blank" rel="noopener" title="Open the tour, walk through it, and get your walk as a reel">⏺ Record my walk</a>
+        <button class="soft" type="button" data-reel="${i}" title="The server makes a 30-second 4K reel">🎬 ${reelOf(s) ? 'Redo reel' : 'Make reel'}</button>
       </div></td></tr>`;
   }).join('') || '<tr><td colspan="6" class="note">No spaces yet. Tap “Add space”.</td></tr>';
   document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => edit(+b.dataset.edit));
@@ -371,6 +372,7 @@ function renderLibrary() {
         <button type="button" data-ed="${i}">✎ Edit details</button>
         ${s.maps ? `<a href="${esc(s.maps)}" target="_blank" rel="noopener">📍 Google Maps</a>` : ''}
         ${reelOf(s) ? `<a href="${esc(reelOf(s).url)}" download="${esc(reelOf(s).file)}">⬇ Download reel</a>` : ''}
+        <a href="../tour/?m=${encodeURIComponent(s.tourId)}&record=1" target="_blank" rel="noopener">⏺ Record my walk</a>
         <button type="button" data-mk="${i}">🎬 Make reel</button>
         <a href="https://my.matterport.com/show/?m=${encodeURIComponent(s.tourId)}" target="_blank" rel="noopener">Matterport original</a>
       </div></article>`;
