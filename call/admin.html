@@ -163,7 +163,7 @@ dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:
     <details style="margin-top:10px"><summary class="note" style="cursor:pointer">Connect GitHub</summary>
       <ol class="note" style="padding-left:18px">
         <li>On github.com go to Settings › Developer settings › Fine-grained tokens › Generate new token.</li>
-        <li>Repository access: <b>Only select repositories › spacetwinz</b>. Permissions: <b>Contents › Read and write</b> and <b>Actions › Read and write</b> (for reels).</li>
+        <li>Repository access: <b>Only select repositories › spacetwinz</b>. Permissions: <b>Contents › Read and write</b>.</li>
         <li>Generate it, then paste it below. It is kept only in this browser.</li>
       </ol>
       <div class="row"><input id="token" type="password" autocomplete="off" placeholder="github_pat_…" style="flex:3"><button class="soft" id="savetoken" type="button">Save</button></div>
@@ -426,29 +426,34 @@ async function publishReel(s, sh, blob, file) {
   idx.reels = idx.reels || {}; idx.reels[s.tourId + ':' + sh] = { path, file, at: Date.now(), name: s.name };
   await ghPut('call/reels/index.json', btoa(unescape(encodeURIComponent(JSON.stringify(idx, null, 1)))), 'Reel index');
 }
-// Reels are made online by the server (GitHub Actions), never on this computer.
-// "Make reel" asks the server for a fresh one; new spaces get one automatically after publishing.
-let waitingFor = null;
+let reeling = false;
 async function makeReels(list) {
+  if (reeling) return;
+  if (!canRecord()) return toast('Open this dashboard in Chrome or Edge to make reels.');
   list = list.filter(s => s?.tourId); if (!list.length) return toast('Add a space first');
-  if (!token()) { document.querySelector('#ghstate')?.scrollIntoView({ block: 'center' }); return toast('Connect GitHub once (Publishing, below) so the dashboard can ask the server for reels. New spaces get one automatically.'); }
-  const tour = list.length === 1 ? list[0].tourId : 'all', sh = shape();
-  try {
-    const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/reels.yml/dispatches`, { method: 'POST', headers: { Authorization: 'Bearer ' + token(), Accept: 'application/vnd.github+json' }, body: JSON.stringify({ ref: 'main', inputs: { tour, shape: sh } }) });
-    if (!r.ok) throw Error((await r.json().catch(() => ({}))).message || ('GitHub said ' + r.status));
-  } catch (e) { return toast('Could not reach the reel server: ' + e.message + (/permission|403|Resource not accessible/i.test(e.message) ? ' (the GitHub token needs Actions: Read and write)' : '')); }
-  const since = Date.now(), names = list.map(s => s.name).join(', ');
-  toast(`The server is making ${list.length > 1 ? list.length + ' reels' : 'the reel'} for ${names}. About ${list.length * 4 + 4} minutes; ⬇ Reel appears by itself.`);
-  $('reelnote').dataset.busy = '1'; $('reelnote').textContent = `⏳ Making on the server: ${names} (${sh}). You can close this page; the reels will be here when you come back.`;
-  waitingFor = { since, keys: list.map(s => s.tourId + ':' + sh) };
-  for (let i = 0; i < 60 && waitingFor?.since === since; i++) {
-    await wait(60000); await loadReels();
-    if (waitingFor.keys.every(k => (reels.get(k)?.at || 0) > since)) { toast('Your reel is ready to download: tap ⬇ Reel.'); break; }
+  reeling = true; $('reelall').disabled = true;
+  const sh = shape(), stage = $('reelstage'), frame = $('reelframe'), msg = $('reelmsg'), title = document.title;
+  let made = 0, failed = [];
+  stage.hidden = false;
+  for (const [k, s] of list.entries()) {
+    msg.hidden = false; msg.textContent = `Loading ${s.name} (${k + 1} of ${list.length})…`; document.title = `🎬 ${k + 1}/${list.length} · ${s.name}`;
+    frame.src = `../tour/?m=${encodeURIComponent(s.tourId)}&reel=1&t=${Date.now()}`;
+    let win = null;
+    for (let i = 0; i < 120; i++) { await wait(500); try { if (frame.contentWindow?.reelReady && frame.contentWindow.merakiReel) { win = frame.contentWindow; break; } } catch {} }
+    if (!win) { failed.push(s.name); continue; }
+    try {
+      const blob = await recordReel({ maker: win.merakiReel, shape: sh, name: s.name, onProgress: t => { msg.textContent = `${s.name} (${k + 1} of ${list.length}): ${t}`; } });
+      const file = fileName(s.name, blob, sh), key = s.tourId + ':' + sh, at = Date.now();
+      await store(key, { blob, file, at });
+      const old = reels.get(key); if (old?.where === 'here') URL.revokeObjectURL(old.url);
+      reels.set(key, { url: URL.createObjectURL(blob), file, at, where: 'here' }); made++;
+      if (token()) { msg.hidden = false; msg.textContent = `Saving ${s.name} to your website…`; try { await publishReel(s, sh, blob, file); } catch (e) { failed.push(s.name + ' (saved here only: ' + e.message + ')'); } }
+    } catch (e) { failed.push(s.name); }
   }
-  if (waitingFor?.since === since) { waitingFor = null; $('reelnote').textContent = REEL_NOTE; }
+  frame.src = 'about:blank'; stage.hidden = true; document.title = title;
+  reeling = false; $('reelall').disabled = false; render();
+  toast(made ? `${made} reel${made > 1 ? 's' : ''} ready. Tap “⬇ Reel” on a space to download.` + (failed.length ? ' Not done: ' + failed.join(', ') : '') : 'No reels made' + (failed.length ? ': ' + failed.join(', ') : ''));
 }
-const REEL_NOTE = 'Reels are made online by the server: a 30-second 4K walkthrough of each space, ready to download with ⬇ Reel. Every new space gets one automatically after you publish. Tap Make reel (or Make reels for all spaces) to ask for a fresh one; it takes a few minutes and works even if you close this page.';
-$('reelnote').textContent = REEL_NOTE;
 $('reelall').onclick = () => makeReels(spaces);
 
 ghState(); load(); loadReels();

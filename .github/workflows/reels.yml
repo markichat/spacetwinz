@@ -11,9 +11,6 @@ on:
       shape:
         description: 'vertical, square, landscape or all'
         default: vertical
-  push:
-    branches: [main]
-    paths: ['call/spaces.json']
 concurrency: reels
 permissions:
   contents: write
