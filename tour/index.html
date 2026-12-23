@@ -173,12 +173,15 @@ if(REEL_AUTO)document.body.classList.add('reel-mode');
   navigation=new TourNavigation(sdk,scene,camera,text=>setStatus(text));
   sdk.Camera.pose.subscribe(onPose); 
   try{sdk.Sweep.current.subscribe(sw=>{const floor=sw&&(sw.puckPosition||sw.floorPosition);if(Number.isFinite(floor?.y))floorY=floor.y;});}catch(error){console.warn('Floor position unavailable',error);}
+  // Keep our blurred opening screen until Matterport has finished loading,
+  // so visitors never see Matterport's own loading screen.
+  await new Promise(done=>{const t=setTimeout(done,25000);try{sdk.App.state.subscribe(st=>{if(st.phase===sdk.App.Phase.PLAYING){clearTimeout(t);done()}})}catch{clearTimeout(t);done()}});
   setStatus('Tour connected');$('startBtn').disabled=false;$('startBtn').textContent='Enter tour';
   // Opened by the manager's dashboard to record a reel: enter straight away, no aerial intro.
   if(REEL_AUTO)setTimeout(()=>$('startBtn').click(),300);
   $('startBtn').onclick=async()=>{
    $('start').remove();
-   if(P.location&&!REEL_AUTO)await playAerial({...P.location,name:P.propertyName});
+   if(P.location&&P.aerialIntro!==false&&!REEL_AUTO)await playAerial({...P.location,name:P.propertyName});
    document.body.classList.add('started');greet();guide=startGuide(sdk,navigation,contactThought);labelMeraki();
    // Meraki can record a 10-second walkthrough reel for social media.
    const reel=window.merakiReel=new ReelMaker(sdk,navigation,robot);
@@ -198,7 +201,7 @@ if(REEL_AUTO)document.body.classList.add('reel-mode');
   setStatus('Tour ready');$('startBtn').disabled=false;$('startBtn').textContent='Enter tour';
   $('startBtn').onclick=async()=>{
    $('start').remove();
-   if(P.location&&!REEL_AUTO)await playAerial({...P.location,name:P.propertyName});
+   if(P.location&&P.aerialIntro!==false&&!REEL_AUTO)await playAerial({...P.location,name:P.propertyName});
    document.body.classList.add('started');greet();
   };
  }

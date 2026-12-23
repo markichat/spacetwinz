@@ -127,7 +127,9 @@ export const PROPERTY={
  customContact:notes.contact!==undefined||!isHome,
  stops:isHome?stops:[],
  ownerCallNumber:isHome?'0771405271':'',
-  location:isHome?{lat:0.383501,lng:32.769633}:null
+  location:isHome?{lat:0.383501,lng:32.769633}:null,
+  // The aerial fly-in is turned off for the Matwale Airbnb (Mark's choice, Dec 2026).
+  aerialIntro:isHome?false:true
 };
 export function spaceMap(sdk,nav){
  const rooms=new Map(),map=[],P=PROPERTY;
