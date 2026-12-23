@@ -1,3 +1,4 @@
+// Run by .github/workflows/tours-site.yml on every change.
 // Builds the tours.spacetwinz.com site (Cloudflare Pages project "spacetwinz-tours") from tour/.
 // Short addresses: tours.spacetwinz.com/<slug>/ for every tour in the catalog in tour/property.js.
 import fs from 'node:fs';
