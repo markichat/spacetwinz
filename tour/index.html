@@ -172,7 +172,8 @@ function tick(){
  if(contactThought.open||moving||ahead||reduced)welcome=0;
  const greetFlight=welcome>0&&welcome<2.32;
  welcome=Math.max(0,welcome-dt);
- const fly=inside&&!reduced&&!contactThought.open&&(!!ahead||airborne>0||greetFlight);
+ // Meraki stays docked in the top-right corner (no flying around the room).
+ const fly=false;
  const x=fly?(ahead?(point.x+1)*innerWidth/2:fx+fw*(greetFlight?.55:.72)):homeX;
  const y=fly?(ahead?(1-point.y)*innerHeight/2:innerHeight*(greetFlight?.43:.45)):homeY;
  navigation?.update(started&&inside&&!window.reelMode,clock.elapsedTime);
