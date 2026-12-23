@@ -43,6 +43,7 @@ import { stage } from './meraki-stage.js?v=pinned1';
 import { KioInteraction } from './kio-interaction.js';
 import { ContactThought } from './contact-thought.js?v=hover1';
 import { addShareButton } from './share-tour.js?v=1';
+import { addLocationButton } from './location-pin.js?v=1';
 
 import { TourNavigation } from './navigation.js';
 import { playAerial } from './navigation.js';
@@ -94,7 +95,7 @@ const key = new THREE.DirectionalLight(0xfff4e8, 1.6); key.position.set(1, 3, 2)
 const rimL = new THREE.DirectionalLight(0xffb070, 0.8); rimL.position.set(-2, 1, -2); scene.add(rimL);
 
 const hud=stage(renderer),robot=hud.robot;
-addShareButton();
+addShareButton();addLocationButton();
 const contactThought = new ContactThought(robot,hud.camera,{propertyName:P.propertyName});
 // The brain sends a mood with each answer; show it on Meraki's face and body.
 const MOOD_GESTURE={happy:'happy',thinking:'think',excited:'excited',sorry:'shrug'};

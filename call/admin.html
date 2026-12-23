@@ -95,6 +95,7 @@ dialog h2{margin:0 0 12px}
     <h2 id="dlgtitle">Space</h2>
     <div class="field"><label for="f-name">Space name</label><input id="f-name" required maxlength="80"></div>
     <div class="field"><label for="f-where">Location</label><input id="f-where" maxlength="80" placeholder="e.g. Mukono"></div>
+    <div class="field"><label for="f-maps">Google Maps link (shows a 📍 location button in the tour)</label><input id="f-maps" type="url" inputmode="url" maxlength="400" placeholder="https://maps.app.goo.gl/…"></div>
     <div class="field"><label for="f-tour">Matterport tour link or ID</label><input id="f-tour" required placeholder="https://my.matterport.com/show/?m=…"></div>
     <div class="field"><label for="f-owner">Owner name (private, stays on this device)</label><input id="f-owner" maxlength="80"></div>
     <div class="field"><label for="f-number">Owner phone / call number</label><input id="f-number" inputmode="tel" maxlength="16" placeholder="e.g. 0771 405 271"></div>
@@ -113,6 +114,8 @@ const $ = id => document.getElementById(id);
 const REPO = 'markichat/spacetwinz', FILE = 'call/spaces.json';
 const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Google Maps share links only (maps.app.goo.gl, goo.gl/maps, google.com/maps).
+const goodMaps = u => { try { const x = new URL(u); return x.protocol === 'https:' && (/^(maps\.app\.goo\.gl|goo\.gl)$/.test(x.hostname) || (/(^|\.)google\.[a-z.]+$/.test(x.hostname) && (x.pathname.startsWith('/maps') || x.hostname.startsWith('maps.')))); } catch { return false; } };
 const tourIdFrom = v => { const s = String(v || '').trim(); const m = s.match(/[?&]m=([A-Za-z0-9]{6,20})/); return m ? m[1] : (s.match(/^[A-Za-z0-9]{6,20}$/) ? s : ''); };
 
 let spaces = [], owners = JSON.parse(ls.get('st-admin-owners') || '{}'), dirty = ls.get('st-admin-dirty') === '1';
@@ -137,7 +140,7 @@ function render() {
       : L.state === 'online' ? (L.busy ? '<span class="pill busy"><i></i>In a call</span>' : '<span class="pill on"><i></i>Online</span>') : '<span class="pill"><i></i>Offline</span>';
     const now = L?.state === 'online' ? (L.status === 'booked' ? `<span class="pill booked">Booked${L.until ? ' · until ' + esc(new Date(L.until + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })) : ''}</span>` : '<span class="pill available">Available</span>') : '<span class="note">—</span>';
     return `<tr>
-      <td><b>${esc(s.name)}</b><small>${esc(s.where || '')} · ${esc(s.tourId)}</small></td>
+      <td><b>${esc(s.name)}</b><small>${esc(s.where || '')} · ${esc(s.tourId)}${s.maps ? ` · <a href="${esc(s.maps)}" target="_blank" rel="noopener" style="color:inherit">📍 Map</a>` : ' · <span title="No Google Maps link yet">no map</span>'}</small></td>
       <td>${esc(owners[s.tourId] || '') || '<span class="note">—</span>'}</td>
       <td>${n ? `<span class="mono">${esc(formatNumber(n))}</span>` : '<span class="none">Not assigned</span>'}</td>
       <td>${app}</td><td>${now}</td>
@@ -185,9 +188,9 @@ setInterval(watchAll, 20000); // re-check offline owners
 // Add / edit
 let editing = -1;
 function edit(i) {
-  editing = i; const s = spaces[i] || { name: '', where: '', tourId: '', number: '' };
+  editing = i; const s = spaces[i] || { name: '', where: '', tourId: '', number: '', maps: '' };
   $('dlgtitle').textContent = i < 0 ? 'Add a space' : 'Edit space';
-  $('f-name').value = s.name; $('f-where').value = s.where || ''; $('f-tour').value = s.tourId; $('f-owner').value = owners[s.tourId] || ''; $('f-number').value = formatNumber(s.number);
+  $('f-name').value = s.name; $('f-where').value = s.where || ''; $('f-maps').value = s.maps || ''; $('f-tour').value = s.tourId; $('f-owner').value = owners[s.tourId] || ''; $('f-number').value = formatNumber(s.number);
   $('f-delete').hidden = i < 0; $('f-err').textContent = ''; $('dlg').showModal(); $('f-name').focus();
 }
 $('add').onclick = () => edit(-1);
@@ -200,7 +203,10 @@ $('form').onsubmit = e => {
   if (!tourId) return $('f-err').textContent = 'Paste the Matterport link (it contains ?m=…) or the tour ID.';
   if (num && !validNumber(num)) return $('f-err').textContent = 'The call number should be 7 to 12 digits.';
   if (spaces.some((s, i) => i !== editing && s.tourId === tourId)) return $('f-err').textContent = 'That tour is already on the list.';
+  const maps = $('f-maps').value.trim();
+  if (maps && !goodMaps(maps)) return $('f-err').textContent = 'Paste a Google Maps link (from Share › Copy link in Google Maps).';
   const s = { tourId, name: $('f-name').value.trim(), where: $('f-where').value.trim(), number: num };
+  if (maps) s.maps = maps;
   if (editing >= 0 && spaces[editing].tourId !== tourId) delete owners[spaces[editing].tourId];
   if ($('f-owner').value.trim()) owners[tourId] = $('f-owner').value.trim(); else delete owners[tourId];
   if (editing < 0) spaces.push(s); else spaces[editing] = s;
