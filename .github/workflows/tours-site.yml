@@ -2,8 +2,11 @@ name: Deploy tours.spacetwinz.com
 on:
   push:
     branches: [main]
-    paths: ['tour/**', 'call/spaces.json', 'scripts/build-tours-site.mjs', '.github/workflows/tours-site.yml']
+    paths: ['tour/**', 'call/**', 'scripts/build-tours-site.mjs', '.github/workflows/tours-site.yml']
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Build SpaceTwinz Calls (Android)']
+    types: [completed]
 concurrency: tours-site
 jobs:
   deploy:
@@ -13,6 +16,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: node scripts/build-tours-site.mjs
+      - name: Add the latest Android app (tours.spacetwinz.com/call/SpaceTwinzCalls.apk)
+        run: curl -fsSL -o dist/call/SpaceTwinzCalls.apk https://github.com/markichat/spacetwinz/releases/download/android-latest/SpaceTwinzCalls.apk || echo "::warning::Android app not added"
       - name: Upload to Cloudflare Pages (spacetwinz-tours)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

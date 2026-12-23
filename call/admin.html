@@ -171,7 +171,7 @@ function render() {
       <td>${app}</td><td>${now}</td>
       <td><div class="acts">
         <button class="soft" type="button" data-edit="${i}">Edit</button>
-        <a class="btn soft" href="https://my.matterport.com/show/?m=${encodeURIComponent(s.tourId)}" target="_blank" rel="noopener">Tour</a>
+        <a class="btn soft" href="../tour/?m=${encodeURIComponent(s.tourId)}" target="_blank" rel="noopener">Tour</a>
         ${n ? `<a class="btn soft" href="visit.html?n=${n}&space=${encodeURIComponent(s.name)}" target="_blank" rel="noopener">Test call</a>` : ''}
         ${reelLink(s)}
         <button class="soft" type="button" data-reel="${i}" title="Record a 10-second walkthrough reel">🎬 ${reelOf(s) ? 'Redo reel' : 'Make reel'}</button>
@@ -284,7 +284,7 @@ async function loadReels() {
   } catch {}
   render();
 }
-async function ghPut(path, b64, message, branch = 'gh-pages') {
+async function ghPut(path, b64, message, branch = 'main') {
   const h = { Authorization: 'Bearer ' + token(), Accept: 'application/vnd.github+json' };
   const url = `https://api.github.com/repos/${REPO}/contents/${path}`;
   const cur = await fetch(url + '?ref=' + branch + '&t=' + Date.now(), { headers: h });
@@ -296,7 +296,7 @@ const toB64 = blob => new Promise((ok, no) => { const f = new FileReader(); f.on
 async function publishReel(s, sh, blob, file) {
   const path = `${s.tourId}-${sh}.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`;
   await ghPut('call/reels/' + path, await toB64(blob), 'Reel for ' + s.name);
-  let idx = { reels: {} }; try { idx = await (await fetch('https://api.github.com/repos/' + REPO + '/contents/call/reels/index.json?ref=gh-pages&t=' + Date.now(), { headers: { Authorization: 'Bearer ' + token(), Accept: 'application/vnd.github.raw+json' } })).json(); } catch {}
+  let idx = { reels: {} }; try { idx = await (await fetch('https://api.github.com/repos/' + REPO + '/contents/call/reels/index.json?ref=main&t=' + Date.now(), { headers: { Authorization: 'Bearer ' + token(), Accept: 'application/vnd.github.raw+json' } })).json(); } catch {}
   idx.reels = idx.reels || {}; idx.reels[s.tourId + ':' + sh] = { path, file, at: Date.now(), name: s.name };
   await ghPut('call/reels/index.json', btoa(unescape(encodeURIComponent(JSON.stringify(idx, null, 1)))), 'Reel index');
 }

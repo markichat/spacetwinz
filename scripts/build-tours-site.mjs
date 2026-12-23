@@ -23,5 +23,9 @@ for (const t of catalog) {
   fs.mkdirSync(path.join(out, t.slug), { recursive: true });
   fs.writeFileSync(path.join(out, t.slug, 'index.html'), html);
 }
+// The owner app, dashboard and call page live at /call/ on the same site.
+fs.cpSync('call', path.join(out, 'call'), { recursive: true });
+const admin = path.join(out, 'call', 'admin.html');
+fs.writeFileSync(admin, fs.readFileSync(admin, 'utf8').replaceAll('../tour/', '../'));
 fs.writeFileSync(path.join(out, '404.html'), '<meta charset="utf-8"><title>Space Twinz</title><p>Tour not found. <a href="https://spacetwinz.com/">Explore Space Twinz</a></p>');
 console.log('Built', out, 'with', catalog.map(t => '/' + t.slug + '/').join(' '));

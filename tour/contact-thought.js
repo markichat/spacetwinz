@@ -198,7 +198,7 @@ class TourCall{
 }
 
 // SpaceTwinz Calls: the visitor dials the owner's personal 7-digit call number.
-// The owner receives it in the SpaceTwinz Calls app (https://markichat.github.io/spacetwinz/call/).
+// The owner receives it in the SpaceTwinz Calls app (https://tours.spacetwinz.com/call/).
 // Video goes phone to phone, end-to-end encrypted; PeerJS only introduces the two sides.
 // Set the number per tour with PROPERTY.ownerCallNumber, or add ?call=1234567 to the tour link.
 // Our ringing server: wakes an owner's phone when their SpaceTwinz Calls app is closed.
