@@ -97,7 +97,7 @@ export class ReelMaker {
     const limit = (p, ms) => Promise.race([Promise.resolve(p).catch(() => {}), wait(ms)]);
     for (const step of steps) {
       if (performance.now() > stopAt - 1800) break;
-      await limit(this.nav.walkTo(step.sweep.sid, { x: -6, y: step.yaw }), 4500);
+      await limit(this.nav.walkTo(step.sweep.sid, { x: -6, y: step.yaw }), 6500);
     }
     // Gentle look-around until the end card.
     while (performance.now() < stopAt - 100) await limit(sdk.Camera.rotate(10, 0, { speed: 9 }), Math.min(1300, Math.max(100, stopAt - performance.now())));
