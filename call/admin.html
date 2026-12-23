@@ -35,6 +35,13 @@ dialog h2{margin:0 0 12px}
 .field{margin-bottom:12px}
 .note{font-size:13px;color:var(--muted)}
 .dirty{color:var(--gold);font-weight:700}
+#reelstage{position:fixed;inset:0;z-index:100;background:#000}#reelstage[hidden]{display:none}
+#reelstage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#reelmsg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#0b2e33f0;color:#fff;padding:18px 22px;border-radius:18px;font-weight:600;text-align:center;max-width:80vw}
+#reelmsg[hidden]{display:none}
+.reelbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.reelbar h2{flex:1;margin:0}
+.reelbar select{min-height:44px;border-radius:14px;border:2px solid #ffffff22;background:#06222e;color:var(--text);padding:0 10px;font:600 14px inherit}
+.acts .reel{background:#f2b33d;color:#06222e}
 @media(max-width:760px){.tiles{grid-template-columns:repeat(2,1fr)}thead{display:none}tr{display:block;background:#ffffff08;border-radius:16px;margin-bottom:10px;padding:6px}td{display:block;border:0;padding:6px 10px}.acts{justify-content:flex-start}}
 </style>
 </head>
@@ -59,6 +66,13 @@ dialog h2{margin:0 0 12px}
       <thead><tr><th>Space / tour</th><th>Owner</th><th>Call number</th><th>Owner app</th><th>Right now</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
+  </section>
+
+  <section class="card" id="reelcard">
+    <div class="reelbar"><h2>🎬 Reels</h2>
+      <select id="reelshape" aria-label="Reel shape"><option value="vertical">Vertical 9:16 · Reels, TikTok, Status</option><option value="square">Square 1:1 · Feed</option><option value="landscape">Landscape 16:9 · YouTube</option></select>
+      <button id="reelall" type="button">Make reels for all spaces</button></div>
+    <p class="note" id="reelnote" style="margin-top:8px">Meraki records a 10-second walkthrough of each space, one after another (about 40 seconds each). Use this computer in Chrome or Edge: when the browser asks what to share, choose <b>This tab</b>, and keep this tab in front until it finishes. Download each reel from its row in the table above. Reels are kept on this computer, and when GitHub is connected they are also saved to your website so you can download them on any device.</p>
   </section>
 
   <section class="card">
@@ -89,10 +103,12 @@ dialog h2{margin:0 0 12px}
     <button class="decline" type="button" id="f-delete" style="margin-top:10px;width:100%">Remove this space</button>
   </form>
 </dialog>
+<div id="reelstage" hidden><iframe id="reelframe" title="Recording a reel" allow="autoplay; fullscreen; xr-spatial-tracking"></iframe><div id="reelmsg" hidden></div></div>
 <footer>SpaceTwinz · Matwale Hub · East Africa – Uganda</footer>
 
 <script type="module">
 import { loadPeer, peerIdFor, cleanNumber, validNumber, formatNumber, toast, APP_URL } from './call-core.js?v=11';
+import { canRecord, askForTab, tabVideo, recordReel, fileName, wait } from '../tour/reel-core.js?v=1';
 const $ = id => document.getElementById(id);
 const REPO = 'markichat/spacetwinz', FILE = 'call/spaces.json';
 const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
@@ -129,9 +145,12 @@ function render() {
         <button class="soft" type="button" data-edit="${i}">Edit</button>
         <a class="btn soft" href="https://my.matterport.com/show/?m=${encodeURIComponent(s.tourId)}" target="_blank" rel="noopener">Tour</a>
         ${n ? `<a class="btn soft" href="visit.html?n=${n}&space=${encodeURIComponent(s.name)}" target="_blank" rel="noopener">Test call</a>` : ''}
+        ${reelLink(s)}
+        <button class="soft" type="button" data-reel="${i}" title="Record a 10-second walkthrough reel">🎬 ${reelOf(s) ? 'Redo reel' : 'Make reel'}</button>
       </div></td></tr>`;
   }).join('') || '<tr><td colspan="6" class="note">No spaces yet. Tap “Add space”.</td></tr>';
   document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => edit(+b.dataset.edit));
+  document.querySelectorAll('[data-reel]').forEach(b => b.onclick = () => makeReels([spaces[+b.dataset.reel]]));
   const vals = spaces.map(s => live.get(cleanNumber(s.number))).filter(Boolean);
   $('t-spaces').textContent = spaces.length;
   $('t-online').textContent = vals.filter(v => v.state === 'online').length;
@@ -210,7 +229,80 @@ $('publish').onclick = async () => {
   catch (e) { toast('Could not publish: ' + e.message); }
   finally { $('publish').disabled = false; $('publish').textContent = 'Publish to tours'; }
 };
-ghState(); load();
+// ---- Reels: Meraki records a 10-second walkthrough of each space for social media ----
+// Kept on this computer (browser storage); with GitHub connected, also saved to the website (call/reels/).
+const shape = () => $('reelshape').value;
+$('reelshape').value = ls.get('st-reel-shape') || 'vertical';
+$('reelshape').onchange = () => { ls.set('st-reel-shape', shape()); render(); };
+const reels = new Map(); // `${tourId}:${shape}` -> { url, file, at, where: 'here'|'site' }
+const reelOf = s => reels.get(s.tourId + ':' + shape());
+function reelLink(s) {
+  const r = reelOf(s); if (!r) return '';
+  const when = new Date(r.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  return `<a class="btn reel" href="${esc(r.url)}" download="${esc(r.file)}" title="Reel made ${esc(when)}">⬇ Reel</a>`;
+}
+const db = new Promise(ok => { try { const q = indexedDB.open('st-reels', 1); q.onupgradeneeded = () => q.result.createObjectStore('reels'); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); } catch { ok(null); } });
+async function store(key, val) { const d = await db; if (!d) return; await new Promise(r => { const t = d.transaction('reels', 'readwrite'); t.objectStore('reels').put(val, key); t.oncomplete = t.onerror = r; }); }
+async function loadReels() {
+  const d = await db;
+  if (d) await new Promise(r => { const q = d.transaction('reels').objectStore('reels').openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return r(); const v = c.value; if (!reels.has(c.key) || reels.get(c.key).where !== 'here') reels.set(c.key, { url: URL.createObjectURL(v.blob), file: v.file, at: v.at, where: 'here' }); c.continue(); }; q.onerror = r; });
+  // Reels saved to the website (from any computer) for spaces that have none here.
+  try {
+    const idx = await (await fetch('reels/index.json?t=' + Date.now(), { cache: 'no-store' })).json();
+    for (const [k, v] of Object.entries(idx.reels || {})) if (!reels.has(k)) reels.set(k, { url: 'reels/' + v.path, file: v.file, at: v.at, where: 'site' });
+  } catch {}
+  render();
+}
+async function ghPut(path, b64, message, branch = 'gh-pages') {
+  const h = { Authorization: 'Bearer ' + token(), Accept: 'application/vnd.github+json' };
+  const url = `https://api.github.com/repos/${REPO}/contents/${path}`;
+  const cur = await fetch(url + '?ref=' + branch + '&t=' + Date.now(), { headers: h });
+  const sha = cur.ok ? (await cur.json()).sha : undefined;
+  const r = await fetch(url, { method: 'PUT', headers: h, body: JSON.stringify({ message, content: b64, sha, branch }) });
+  if (!r.ok) throw Error((await r.json().catch(() => ({}))).message || ('GitHub said ' + r.status));
+}
+const toB64 = blob => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1]); f.onerror = no; f.readAsDataURL(blob); });
+async function publishReel(s, sh, blob, file) {
+  const path = `${s.tourId}-${sh}.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`;
+  await ghPut('call/reels/' + path, await toB64(blob), 'Reel for ' + s.name);
+  let idx = { reels: {} }; try { idx = await (await fetch('https://api.github.com/repos/' + REPO + '/contents/call/reels/index.json?ref=gh-pages&t=' + Date.now(), { headers: { Authorization: 'Bearer ' + token(), Accept: 'application/vnd.github.raw+json' } })).json(); } catch {}
+  idx.reels = idx.reels || {}; idx.reels[s.tourId + ':' + sh] = { path, file, at: Date.now(), name: s.name };
+  await ghPut('call/reels/index.json', btoa(unescape(encodeURIComponent(JSON.stringify(idx, null, 1)))), 'Reel index');
+}
+let reeling = false;
+async function makeReels(list) {
+  if (reeling) return;
+  if (!canRecord()) return toast('Open this dashboard on a computer in Chrome or Edge to make reels.');
+  list = list.filter(s => s?.tourId); if (!list.length) return toast('Add a space first');
+  reeling = true; $('reelall').disabled = true;
+  let tab;
+  try { tab = await askForTab(); } catch { reeling = false; $('reelall').disabled = false; return toast('Recording cancelled. Choose “This tab” to make reels.'); }
+  const video = await tabVideo(tab), sh = shape(), stage = $('reelstage'), frame = $('reelframe'), msg = $('reelmsg'), title = document.title;
+  let made = 0, failed = [];
+  stage.hidden = false;
+  for (const [k, s] of list.entries()) {
+    msg.hidden = false; msg.textContent = `Loading ${s.name} (${k + 1} of ${list.length})…`; document.title = `🎬 ${k + 1}/${list.length} · ${s.name}`;
+    frame.src = `../tour/?m=${encodeURIComponent(s.tourId)}&reel=1&t=${Date.now()}`;
+    let win = null;
+    for (let i = 0; i < 120; i++) { await wait(500); try { if (frame.contentWindow?.reelReady && frame.contentWindow.merakiReel) { win = frame.contentWindow; break; } } catch {} }
+    if (!win) { failed.push(s.name); continue; }
+    msg.hidden = true; await wait(2800); // let Meraki finish his hello
+    try {
+      const blob = await recordReel({ video, maker: win.merakiReel, shape: sh, name: s.name });
+      const file = fileName(s.name, blob, sh), key = s.tourId + ':' + sh, at = Date.now();
+      await store(key, { blob, file, at });
+      const old = reels.get(key); if (old?.where === 'here') URL.revokeObjectURL(old.url);
+      reels.set(key, { url: URL.createObjectURL(blob), file, at, where: 'here' }); made++;
+      if (token()) { msg.hidden = false; msg.textContent = `Saving ${s.name} to your website…`; try { await publishReel(s, sh, blob, file); } catch (e) { failed.push(s.name + ' (saved here only: ' + e.message + ')'); } }
+    } catch (e) { failed.push(s.name); }
+  }
+  frame.src = 'about:blank'; stage.hidden = true; tab.getTracks().forEach(t => t.stop()); document.title = title;
+  reeling = false; $('reelall').disabled = false; render();
+  toast(made ? `${made} reel${made > 1 ? 's' : ''} ready. Tap “⬇ Reel” on a space to download.` + (failed.length ? ' Not done: ' + failed.join(', ') : '') : 'No reels made' + (failed.length ? ': ' + failed.join(', ') : ''));
+}
+$('reelall').onclick = () => makeReels(spaces);
+
+ghState(); load(); loadReels();
 </script>
 </body>
 </html>

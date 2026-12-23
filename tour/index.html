@@ -47,7 +47,7 @@ import { addShareButton } from './share-tour.js?v=1';
 import { TourNavigation } from './navigation.js';
 import { playAerial } from './navigation.js';
 import {startGuide} from './ideas.js?v=2';
-import { ReelMaker } from './reel.js?v=3';let navigation = null;
+import { ReelMaker } from './reel.js?v=4';let navigation = null;
 
 import { PROPERTY as P } from './property.js';
 
@@ -181,6 +181,8 @@ function tick(){
  requestAnimationFrame(tick);
 }
 tick();
+const REEL_AUTO=new URLSearchParams(location.search).has('reel');
+if(REEL_AUTO)document.body.classList.add('reel-mode');
 // Connect the walkthrough and guide.
 (async()=>{
  try{
@@ -189,14 +191,17 @@ tick();
   sdk.Camera.pose.subscribe(onPose); 
   try{sdk.Sweep.current.subscribe(sw=>{const floor=sw&&(sw.puckPosition||sw.floorPosition);if(Number.isFinite(floor?.y))floorY=floor.y;});}catch(error){console.warn('Floor position unavailable',error);}
   setStatus('Tour connected');$('startBtn').disabled=false;$('startBtn').textContent='Enter tour';
+  // Opened by the manager's dashboard to record a reel: enter straight away, no aerial intro.
+  if(REEL_AUTO)setTimeout(()=>$('startBtn').click(),300);
   $('startBtn').onclick=async()=>{
    $('start').remove();
-   if(P.location)await playAerial({...P.location,name:P.propertyName});
+   if(P.location&&!REEL_AUTO)await playAerial({...P.location,name:P.propertyName});
    document.body.classList.add('started');greet();guide=startGuide(sdk,navigation,contactThought);labelMeraki();
    // Meraki can record a 10-second walkthrough reel for social media.
    const reel=window.merakiReel=new ReelMaker(sdk,navigation,robot);
    const rb=document.createElement('button');rb.type='button';rb.id='reel-btn';rb.textContent='🎬 Make a reel';rb.title='Record a 10-second walkthrough video';rb.onclick=()=>reel.open();
    const route=document.querySelector('#meraki .route');if(route){const row=document.createElement('div');row.className='route reel-row';row.append(rb);route.after(row)}
+   window.reelReady=true;
    // Wide view: start fully zoomed out (Matterport's widest is 0.7) and return to it after every move.
    const WIDE=0.7,widen=async(n=8)=>{for(let i=0;i<n;i++){try{await sdk.Camera.zoomTo(WIDE);return}catch{await new Promise(r=>setTimeout(r,500))}}};
    widen();try{sdk.Sweep.current.subscribe(sw=>{if(sw?.sid)setTimeout(()=>widen(4),350)})}catch{}
@@ -210,7 +215,7 @@ tick();
   setStatus('Tour ready');$('startBtn').disabled=false;$('startBtn').textContent='Enter tour';
   $('startBtn').onclick=async()=>{
    $('start').remove();
-   if(P.location)await playAerial({...P.location,name:P.propertyName});
+   if(P.location&&!REEL_AUTO)await playAerial({...P.location,name:P.propertyName});
    document.body.classList.add('started');greet();
   };
  }
