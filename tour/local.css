@@ -69,3 +69,11 @@
 /* Basic mode (no Matterport SDK on this domain yet): hide controls that need the SDK */
 body.basic-mode #footsteps,body.basic-mode #walk-blur{display:none!important}
 #meraki .reel-row{margin-top:6px}#meraki #reel-btn{flex:1;background:linear-gradient(135deg,#fde7c8,#f6d2a4);color:#7a3e05}
+/* Opening screen: no green tint, just a soft blur of the space behind, and the title and button gliding in. */
+#start{background:rgba(10,16,18,.16);-webkit-backdrop-filter:blur(16px) saturate(1.15);backdrop-filter:blur(16px) saturate(1.15);animation:st-blur-in .9s ease-out both}
+#start h1,#start p,#start button{animation:st-come-in .75s cubic-bezier(.2,.9,.3,1.15) both;text-shadow:0 2px 16px rgba(0,0,0,.55)}
+#start p{animation-delay:.12s;opacity:.95}
+#start button{animation-delay:.24s;text-shadow:none;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+@keyframes st-come-in{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes st-blur-in{from{background:rgba(10,16,18,0);-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}}
+@media(prefers-reduced-motion:reduce){#start,#start h1,#start p,#start button{animation:none}}
