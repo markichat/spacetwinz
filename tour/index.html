@@ -20,7 +20,7 @@ html,body{margin:0;height:100%;background:#111;overflow:hidden;font-family:'Sego
 <div id="walk-blur" aria-hidden="true"></div>
 
 <canvas id="guide3d"></canvas>
-<div id="kio-corner-shadow" aria-hidden="true"></div>
+
 <div id="space-sticker" aria-label="Space name"></div>
 <div id="status">Loading tour…</div>
 <div id="start">
@@ -31,7 +31,7 @@ html,body{margin:0;height:100%;background:#111;overflow:hidden;font-family:'Sego
 
 <script type="module">
 import * as THREE from 'three';
-import { Robot } from './robot.js';
+import { stage } from './meraki-stage.js';
 import { KioInteraction } from './kio-interaction.js';
 import { ContactThought } from './contact-thought.js?v=12';
 import { addShareButton } from './share-tour.js?v=1';
@@ -42,9 +42,9 @@ import {startGuide} from './ideas.js';let navigation = null;
 
 import { PROPERTY as P } from './property.js';
 
-// Meraki flies within the top-right corner of the viewport.
+// Meraki flies within the bottom-right corner of the viewport.
 document.title=P.propertyName+' · Meraki';let guide;
-const AMANI_HEIGHT = 0.29;
+
 
 const $ = (id) => document.getElementById(id);
 const setStatus = (t) => { $('status').textContent = t; console.log('[guide]', t); };
@@ -82,14 +82,13 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7f70, 0.8));
 const key = new THREE.DirectionalLight(0xfff4e8, 1.6); key.position.set(1, 3, 2); scene.add(key);
 const rimL = new THREE.DirectionalLight(0xffb070, 0.8); rimL.position.set(-2, 1, -2); scene.add(rimL);
 
-const robot = new Robot(AMANI_HEIGHT, P.amaniStyle || 'solid');
-robot.group.visible = false; scene.add(robot.group);
+const hud=stage(renderer),robot=hud.robot;
 addShareButton();
-const contactThought = new ContactThought(robot,camera,{propertyName:P.propertyName});
+const contactThought = new ContactThought(robot,hud.camera,{propertyName:P.propertyName});
 // The brain sends a mood with each answer; show it on Meraki's face and body.
 const MOOD_GESTURE={happy:'happy',thinking:'think',excited:'excited',sorry:'shrug'};
 window.addEventListener('meraki:mood',e=>{const g=MOOD_GESTURE[e.detail];if(g)robot.gesture(g,e.detail==='thinking'?20:3.2)});
-const kioInteraction = new KioInteraction(robot,camera,{active:()=>started,onReact:()=>contactThought.toggle()});
+const kioInteraction = new KioInteraction(robot,hud.camera,{active:()=>started,onReact:()=>contactThought.toggle()});
 kioInteraction.button.setAttribute('aria-label',P.contact?'Contact owner through Meraki':'Ask Meraki for guidance');kioInteraction.button.title=P.contact?'Tap Meraki for owner contact':'Ask Meraki';kioInteraction.button.querySelector('span').textContent=P.contact?'Contact owner':'Ask Meraki';
 
 function resize() {
@@ -123,7 +122,7 @@ function walkFrame(dt,reduced){
   const dx=energy*3.2*Math.sin(stride),dy=energy*(5.6*Math.sin(2*stride)-.9*Math.sin(4*stride)),roll=energy*.35*Math.sin(stride);
   const scale=1+energy*Math.max(12/innerHeight,7/innerWidth);
   const transform=energy?'translate3d('+dx+'px,'+dy+'px,0) rotate('+roll.toFixed(3)+'deg) scale('+scale+')':'';
-  for(const el of [iframe,$('guide3d'),navigation?.layer])if(el&&el.style.transform!==transform)el.style.transform=transform;
+  for(const el of [iframe,navigation?.layer])if(el&&el.style.transform!==transform)el.style.transform=transform;
   $('walk-blur').style.opacity=String(energy);
   return {dx,dy,scale}
 }
@@ -138,53 +137,36 @@ function onPose(pose){
   }
   inside=!pose.mode||String(pose.mode).toLowerCase().includes('inside');
 }
-const clock=new THREE.Clock(),anchor=new THREE.Vector3(),sample=new THREE.Vector3();
-const leadTarget=new THREE.Vector3(),LEAD_HOVER=.85,LEAD_SIZE=1.3;let leadMix=0,leadFloor=null;
+const clock=new THREE.Clock();
+let airborne=0;
 function tick(){
-  const dt=Math.min(clock.getDelta(),.1),g=robot.group;
-  if(!haveProjection)camera.updateProjectionMatrix();
-  camera.updateMatrixWorld(true);g.visible=started;
-  const small=innerWidth<500, diameter=small?112:130;
-  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const motion=walkFrame(dt,reducedMotion);
-  const screenX=innerWidth-(small?82:100),screenY=small?99:110;
-  const x=(screenX-motion.dx-innerWidth/2)/motion.scale+innerWidth/2;
-  const y=(screenY-motion.dy-innerHeight/2)/motion.scale+innerHeight/2;
-  anchor.set(x/innerWidth*2-1,1-y/innerHeight*2,0).unproject(camera);
-  sample.set(x/innerWidth*2-1,1-(y+diameter)/innerHeight*2,0).unproject(camera);
-  // Existing artwork fills roughly 2.15 local units inside its transparent plane.
-  const scale=anchor.distanceTo(sample)/2.15/motion.scale;
-  // Lead mode: while guiding, Meraki flies into the room and hovers above the next walking point.
-  const leadSweep=window.merakiLead?.sid&&navigation?.sweeps.get(window.merakiLead.sid);
-  const puck=leadSweep?.puckPosition;
-  if(puck){leadTarget.set(puck.x,puck.y+LEAD_HOVER,puck.z);leadFloor=puck.y;}
-  const arrived=navigation?.current?.sid===window.merakiLead?.sid;
-  const ndc=leadTarget.clone().project(camera);
-  // Only fly out when the next walking point is clearly in view and not right beside the visitor.
-  const ahead=puck&&inside&&!arrived&&ndc.z<1&&Math.abs(ndc.x)<.8&&Math.abs(ndc.y)<.8&&camera.position.distanceTo(leadTarget)>1.1;
-  const before=leadMix;
-  leadMix+=((ahead?1:0)-leadMix)*(1-Math.exp(-dt*2.2));
-  if(leadMix<.002)leadMix=0;
-  const e=leadMix*leadMix*(3-2*leadMix);
-  g.position.copy(anchor).lerp(leadTarget,e);
-  g.scale.setScalar(scale+(robot.baseScale*LEAD_SIZE-scale)*e);g.rotation.set(0,0,0);
-  robot.setFloorY(e>.5?leadFloor:null);
-  robot.boost(Math.abs(leadMix-before)>dt*.05);
-  robot.update(dt,0);
-  robot.shadow.visible=e>.85;robot.trail.visible=e>.05&&e<.98;
-  const shadow=$('kio-corner-shadow');shadow.hidden=!started||e>.5;
-  shadow.style.left=screenX+'px';shadow.style.top=(screenY+diameter*.56)+'px';
-  shadow.style.width=diameter*.7+'px';shadow.style.opacity='.62';
-  contactThought.update(started);navigation?.update(started&&inside,clock.elapsedTime);
-  renderer.render(scene,camera);kioInteraction.update();
-  requestAnimationFrame(tick);
+ const dt=Math.min(clock.getDelta(),.1);
+ if(!haveProjection)camera.updateProjectionMatrix();
+ camera.updateMatrixWorld(true);
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const moving=travelT>0||performance.now()<walkUntil;
+ walkFrame(dt,reduced);
+ if(moving)airborne=1.3;else airborne=Math.max(0,airborne-dt);
+ const puck=navigation?.sweeps.get(window.merakiLead?.sid)?.puckPosition;
+ const point=puck&&new THREE.Vector3(puck.x,puck.y+.85,puck.z).project(camera);
+ const ahead=point&&navigation.current?.sid!==window.merakiLead.sid&&Math.abs(point.x)<.76&&Math.abs(point.y)<.7&&Math.abs(point.z)<1;
+ const size=Math.min(innerWidth<530?40:55,innerHeight*.115,innerWidth*.115);
+ const homeX=innerWidth-size*1.65-12,homeY=innerHeight-size*1.42-72;
+ const fly=inside&&!reduced&&!contactThought.open&&(!!ahead||airborne>0);
+ const x=fly?(ahead?(point.x+1)*innerWidth/2:innerWidth*.72):homeX;
+ const y=fly?(ahead?(1-point.y)*innerHeight/2:innerHeight*.45):homeY;
+ navigation?.update(started&&inside,clock.elapsedTime);
+ renderer.render(scene,camera);
+ robot.talking=!!window.speechSynthesis?.speaking;
+ hud.draw(dt,{x,y,size:fly?size*.83:size,homeX,homeY,homeSize:size,fly,active:started});
+ kioInteraction.update();contactThought.update(started);
+ requestAnimationFrame(tick);
 }
 tick();
-
 // Connect the walkthrough and guide.
 (async()=>{
  try{
-  const sdk=await loadSdk();window.mpSdk=sdk;
+  const sdk=await Promise.race([loadSdk(),new Promise((_,reject)=>setTimeout(()=>reject(Error("Connection timeout")),20000))]);window.mpSdk=sdk;
   navigation=new TourNavigation(sdk,scene,camera,text=>setStatus(text));
   sdk.Camera.pose.subscribe(onPose); 
   try{sdk.Sweep.current.subscribe(sw=>{const floor=sw&&(sw.puckPosition||sw.floorPosition);if(Number.isFinite(floor?.y))floorY=floor.y;});}catch(error){console.warn('Floor position unavailable',error);}
@@ -192,7 +174,7 @@ tick();
   $('startBtn').onclick=async()=>{
    $('start').remove();
    if(P.location)await playAerial({...P.location,name:P.propertyName});
-   document.body.classList.add('started');started=true;guide=startGuide(sdk,navigation,contactThought);
+   document.body.classList.add('started');started=true;robot.react();guide=startGuide(sdk,navigation,contactThought);
    // Wide view: start fully zoomed out (Matterport's widest is 0.7) and return to it after every move.
    const WIDE=0.7,widen=async(n=8)=>{for(let i=0;i<n;i++){try{await sdk.Camera.zoomTo(WIDE);return}catch{await new Promise(r=>setTimeout(r,500))}}};
    widen();try{sdk.Sweep.current.subscribe(sw=>{if(sw?.sid)setTimeout(()=>widen(4),350)})}catch{}
@@ -207,11 +189,8 @@ tick();
   $('startBtn').onclick=async()=>{
    $('start').remove();
    if(P.location)await playAerial({...P.location,name:P.propertyName});
-   document.body.classList.add('started');started=true;
+   document.body.classList.add('started');started=true;robot.react();
   };
  }
 })();
 </script></body></html>
-
-
-
