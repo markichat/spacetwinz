@@ -75,7 +75,10 @@ export class ReelMaker {
       // Keep walking the same way; prefer points that take us further from the start.
       const score = s => { const v = { x: s.position.x - here.position.x, z: s.position.z - here.position.z }, len = Math.hypot(v.x, v.z) || 1;
         const straight = dir ? (v.x * dir.x + v.z * dir.z) / len : 0; return d(s, start) * 0.6 + straight * 1.2 + Math.min(len, 2.5) * 0.3; };
-      const next = options.sort((a, b) => score(b) - score(a))[0];
+      // Never double back: skip points behind the way we are walking.
+      const ahead = dir ? options.filter(s => { const vx = s.position.x - here.position.x, vz = s.position.z - here.position.z; return (vx * dir.x + vz * dir.z) / (Math.hypot(vx, vz) || 1) > 0.25; }) : options;
+      if (!ahead.length) break;
+      const next = ahead.sort((a, b) => score(b) - score(a))[0];
       dir = { x: (next.position.x - here.position.x), z: (next.position.z - here.position.z) }; const l = Math.hypot(dir.x, dir.z) || 1; dir.x /= l; dir.z /= l;
       path.push({ sweep: next, yaw: Math.atan2(-dir.x, -dir.z) * 180 / Math.PI }); seen.add(next.sid); here = next;
     }
