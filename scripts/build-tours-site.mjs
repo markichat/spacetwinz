@@ -33,5 +33,7 @@ for (const [slug, t] of pages) {
 fs.cpSync('call', path.join(out, 'call'), { recursive: true });
 const admin = path.join(out, 'call', 'admin.html');
 fs.writeFileSync(admin, fs.readFileSync(admin, 'utf8').replaceAll('../tour/', '../'));
+// Reels are stored as release files; tours.spacetwinz.com/reels/<file> sends the visitor to the download.
+fs.writeFileSync(path.join(out, '_redirects'), '/reels/:file https://github.com/markichat/spacetwinz/releases/download/reels/:file 302\n');
 fs.writeFileSync(path.join(out, '404.html'), '<meta charset="utf-8"><title>Space Twinz</title><p>Tour not found. <a href="https://spacetwinz.com/">Explore Space Twinz</a></p>');
 console.log('Built', out, 'with', [...pages.keys()].map(s => '/' + s + '/').join(' '));

@@ -68,15 +68,17 @@ export async function recordReel({ maker, shape = 'vertical', name, onProgress =
 export const fileName = (name, blob, shape = 'vertical') => 'SpaceTwinz-' + String(name).replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') + '-' + shape + '-reel.' + (blob.type.includes('mp4') ? 'mp4' : 'webm');
 
 // Branding drawn onto the video: name at the start, SpaceTwinz tag, end card.
-export function overlay(g, S, name, t) {
+export function overlay(g, S, name, t, only = '') {
   const W = S.w, H = S.h, u = Math.min(W, H) / 720;
   g.save(); g.textBaseline = 'alphabetic';
   // small tag, top left
+  if (!only || only === 'tag') {
   g.globalAlpha = 0.92; g.fillStyle = '#0b2e33cc'; round(g, 24 * u, 24 * u, 210 * u, 44 * u, 22 * u); g.fill();
   g.fillStyle = '#f2b33d'; g.font = `800 ${19 * u}px system-ui,'Segoe UI',sans-serif`; g.fillText('SPACETWINZ', 44 * u, 53 * u);
   g.fillStyle = '#e9fbfb'; g.font = `600 ${15 * u}px system-ui,sans-serif`; g.fillText('3D', 178 * u, 53 * u);
+  }
   // opening title
-  const intro = Math.max(0, Math.min(1, (3 - t) / 0.6)) * Math.min(1, t / 0.4);
+  const intro = only === 'intro' ? 1 : only ? 0 : Math.max(0, Math.min(1, (3 - t) / 0.6)) * Math.min(1, t / 0.4);
   if (intro > 0) {
     g.globalAlpha = intro; const grd = g.createLinearGradient(0, H * 0.62, 0, H); grd.addColorStop(0, '#0000'); grd.addColorStop(1, '#000a');
     g.fillStyle = grd; g.fillRect(0, H * 0.62, W, H * 0.38);
@@ -84,7 +86,7 @@ export function overlay(g, S, name, t) {
     g.fillStyle = '#bff3ef'; g.font = `600 ${22 * u}px system-ui,sans-serif`; g.fillText('Virtual walkthrough', 40 * u, H - 54 * u);
   }
   // end card
-  const outro = Math.max(0, Math.min(1, (t - (LENGTH - 1.9)) / 0.5));
+  const outro = only === 'outro' ? 1 : only ? 0 : Math.max(0, Math.min(1, (t - (LENGTH - 1.9)) / 0.5));
   if (outro > 0) {
     g.globalAlpha = outro * 0.78; g.fillStyle = '#06222e'; g.fillRect(0, 0, W, H);
     g.globalAlpha = outro; g.textAlign = 'center'; g.fillStyle = '#fff';
@@ -100,4 +102,14 @@ function wrap(g, text, x, y, max, lh, center) {
   for (const w of words) { const test = line ? line + ' ' + w : w; if (g.measureText(test).width > max && line) { lines.push(line); line = w; } else line = test; }
   lines.push(line); const top = y - (lines.length - 1) * lh * (center ? 0.5 : 1);
   lines.slice(0, 3).forEach((l, i) => g.fillText(l, x, top + i * lh));
+}
+
+// The branding as separate see-through PNG layers (tag, opening title, end card), for the server reel maker.
+export function overlayLayers(shape, name) {
+  const S = SHAPES[shape] || SHAPES.vertical, out = {};
+  for (const part of ['tag', 'intro', 'outro']) {
+    const c = document.createElement('canvas'); c.width = S.w; c.height = S.h;
+    overlay(c.getContext('2d'), S, name, 0, part); out[part] = c.toDataURL('image/png');
+  }
+  return out;
 }

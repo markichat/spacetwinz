@@ -1,0 +1,70 @@
+name: Make reels
+# Makes 30-second 4K walkthrough reels online (never on Mark's PC):
+# a cloud browser takes 4K shots of each tour, then the video is encoded and published at
+# https://tours.spacetwinz.com/reels/<tourId>-<shape>.mp4
+on:
+  workflow_dispatch:
+    inputs:
+      tour:
+        description: 'Tour ID, "all", or "missing" (only spaces without a reel)'
+        default: missing
+      shape:
+        description: 'vertical, square, landscape or all'
+        default: vertical
+  push:
+    branches: [main]
+    paths: ['call/spaces.json']
+concurrency: reels
+permissions:
+  contents: write
+  actions: write
+jobs:
+  reels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Tools
+        run: |
+          npm i --no-save playwright@1
+          npx playwright install --with-deps chromium
+          pip install -q opencv-python-headless numpy
+          sudo apt-get -qq install -y ffmpeg >/dev/null
+      - name: Take the 4K shots (cloud browser)
+        run: node scripts/reels/capture.mjs "${{ github.event.inputs.tour || 'missing' }}" "${{ github.event.inputs.shape || 'vertical' }}"
+      - name: Make the videos and publish them
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          shopt -s nullglob
+          dirs=(work/*/)
+          if [ ${#dirs[@]} -eq 0 ]; then echo "No new reels."; exit 0; fi
+          gh release view reels >/dev/null 2>&1 || gh release create reels --title "SpaceTwinz reels" --notes "30-second 4K walkthrough reels, made automatically." --latest=false
+          mkdir -p out call/reels
+          for d in "${dirs[@]}"; do
+            id_shape=$(basename "$d")
+            python scripts/reels/compose.py "$d" "out/$id_shape.mp4"
+            gh release upload reels "out/$id_shape.mp4" --clobber
+            python - "$d" "$id_shape" <<'PY'
+          import json, sys, time, os
+          d, id_shape = sys.argv[1], sys.argv[2]
+          meta = json.load(open(os.path.join(d, "meta.json")))
+          p = "call/reels/index.json"
+          try: idx = json.load(open(p))
+          except Exception: idx = {"reels": {}}
+          idx.setdefault("reels", {})[meta["tourId"] + ":" + meta["shape"]] = {
+              "url": "/reels/" + id_shape + ".mp4", "file": "SpaceTwinz-" + "".join(c if c.isalnum() else "-" for c in meta["name"]).strip("-") + "-" + meta["shape"] + "-reel.mp4",
+              "at": int(time.time() * 1000), "name": meta["name"], "shape": meta["shape"]}
+          json.dump(idx, open(p, "w"), indent=1, ensure_ascii=False)
+          PY
+          done
+          git config user.name "SpaceTwinz reels"; git config user.email "reels@spacetwinz.com"
+          git add call/reels/index.json
+          git commit -m "New reels: $(ls out | tr '\n' ' ')" || exit 0
+          git pull --rebase -q origin main && git push -q origin HEAD:main
+          gh workflow run tours-site.yml --ref main
