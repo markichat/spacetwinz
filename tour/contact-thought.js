@@ -6,7 +6,7 @@ const GLASS_CSS=`
 #owner-thought.call-fan{position:fixed;inset:auto;width:0;height:0;max-width:none;overflow:visible;background:none;box-shadow:none;border:none;padding:0;margin:0;animation:none;pointer-events:none;backdrop-filter:none;z-index:12}
 #owner-thought.call-fan .fan-title,#owner-thought.call-fan .thought-close{display:none}
 #owner-thought.call-fan .fan-row{display:contents}
-#owner-thought.call-fan .fan-btn{position:absolute;left:-35px;top:-42px;width:70px;height:84px;margin:0;padding:0;box-sizing:border-box;border:none;background:transparent;align-items:center;justify-content:center;gap:4px;opacity:0;animation:none;transform:translate3d(0,0,0) scale(.35) rotate(0deg);pointer-events:none;touch-action:manipulation;transition:transform .28s ease-in,opacity .21s ease-in;transition-delay:calc((4 - var(--i))*16ms)}
+#owner-thought.call-fan .fan-btn{position:absolute;left:-35px;top:-42px;width:70px;height:84px;margin:0;padding:0;box-sizing:border-box;border:none;background:transparent;align-items:center;justify-content:center;gap:4px;opacity:0;animation:none;transform:translate3d(0,0,0) scale(.35) rotate(0deg);pointer-events:none;touch-action:manipulation;transition:transform .28s ease-in,opacity .21s ease-in;transition-delay:calc((3 - var(--i))*16ms)}
 #owner-thought.call-fan.unfold .fan-btn{transform:translate3d(var(--fan-x),var(--fan-y),0) scale(var(--fan-scale,1));opacity:1;pointer-events:auto;transition:transform .36s cubic-bezier(.2,.85,.32,1),opacity .16s;transition-delay:calc(var(--i)*58ms)}
 #owner-thought.call-fan .fan-ic{flex:none;animation:none}
 #owner-thought.call-fan .fan-lb{box-sizing:border-box;border-radius:999px;white-space:nowrap}
@@ -18,9 +18,7 @@ const GLASS_CSS=`
 #owner-thought.call-fan .fan-call{--tint:0,91,98;--rim:121,255,245}
 #owner-thought.call-fan .fan-video{--tint:49,73,171;--rim:181,210,255}
 #owner-thought.call-fan .fan-direct{--tint:7,123,74;--rim:162,255,193}
-#owner-thought.call-fan .fan-text{--tint:110,62,170;--rim:226,200,255}
 #owner-thought.call-fan .fan-book{--tint:176,92,14;--rim:255,214,160}
-#owner-thought.call-fan .fan-btn .fan-dot{position:absolute;top:2px;right:8px;width:13px;height:13px;border-radius:50%;background:#e2483d;border:2px solid #fff;z-index:2}
 #owner-thought.call-fan .fan-btn{gap:4px}
 #owner-thought.call-fan .fan-btn .fan-ic{position:relative;width:58px;height:58px;border-radius:50%;isolation:isolate;overflow:hidden;box-sizing:border-box;
 border:1px solid #fffc;color:#fff;
@@ -45,7 +43,6 @@ const glassGlyphs=[
 '<path d="M4 14v-3a8 8 0 1 1 16 0v3M4 12h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 1-2Zm16 0h-2a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-1-2ZM19 19q0 3-7 3"/>',
 '<rect x="2" y="5" width="13" height="14" rx="3"/><path d="m15 10 5.5-3.5q1-.6 1 .6v9.8q0 1.2-1 .6L15 14z"/>',
 '<path fill="currentColor" stroke="none" d="M6.5 2.6c.8-.4 1.6-.1 2 .7l2.1 4.5c.3.6.1 1.2-.3 1.7L8.6 11q1.3 3.2 4.5 4.6l1.6-1.8c.4-.5 1.1-.6 1.7-.3l4.4 2.1c.8.4 1.1 1.1.8 2-1.2 3.1-3.1 4.4-5.8 3.8C9.3 20 4 14.5 2.6 8.2 2 5.6 3.3 3.6 6.5 2.6Z"/>',
-'<path d="M20 12.5a7.5 7 0 0 1-10.6 6.4L4 20.5l1.7-4.2A7 7 0 0 1 4.5 12.5 7.75 7 0 0 1 20 12.5Z"/><path d="M8.6 12.6h.01M12.3 12.6h.01M16 12.6h.01" stroke-width="2.8"/>',
 '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 14.8l2 2 4-4"/>'];
 function paintGlass(element,index){
  const icon=element.querySelector('.fan-ic');
@@ -65,17 +62,14 @@ export class ContactThought {
       +'<button type="button" class="fan-btn fan-call" style="--i:0"><span class="fan-ic" aria-hidden="true">📞</span><span class="fan-lb">Call</span></button>'
       +'<button type="button" class="fan-btn fan-video" style="--i:1"><span class="fan-ic" aria-hidden="true">📹</span><span class="fan-lb">Video</span></button>'
       +'<a class="fan-btn fan-direct" style="--i:2" target="_blank" rel="noopener noreferrer"><span class="fan-ic" aria-hidden="true">↗</span><span class="fan-lb">Direct</span></a>'
-      +'<button type="button" class="fan-btn fan-text" style="--i:3"><span class="fan-ic" aria-hidden="true">💬</span><span class="fan-lb">Text</span></button>'
-      +'<button type="button" class="fan-btn fan-book" style="--i:4"><span class="fan-ic" aria-hidden="true">📅</span><span class="fan-lb">Book</span></button>'
+      +'<button type="button" class="fan-btn fan-book" style="--i:3"><span class="fan-ic" aria-hidden="true">📅</span><span class="fan-lb">Book</span></button>'
       +'</div><p class="fan-note" aria-live="polite"></p>';
     this.el.querySelector('.thought-close').onclick=()=>this.hide();
     this.video=new TourVideoCall(this.robot,{space:propertyName});
     this.el.querySelector('.fan-call').onclick=()=>{this.hide();this.video.start({voice:true})};
     this.el.querySelector('.fan-video').onclick=()=>{this.hide();this.video.start()};
     this.chat=new TourChat({space:propertyName});
-    this.el.querySelector('.fan-text').onclick=()=>{this.hide();this.chat.open('text')};
     this.el.querySelector('.fan-book').onclick=()=>{this.hide();this.chat.open('book')};
-    this.chat.onUnread=on=>{const b=this.el.querySelector('.fan-text');let d=b.querySelector('.fan-dot');if(on&&!d){d=document.createElement('span');d.className='fan-dot';d.setAttribute('aria-label','New reply');b.append(d)}else if(!on)d?.remove()};
     this.setDirect('');
     this.availability=new TourAvailability(()=>this.show());
     this.chat.availability=this.availability;
@@ -103,7 +97,7 @@ export class ContactThought {
   }
   setOwner(n){
     n=String(n||'').replace(/\D/g,'').slice(0,12);this.video.number=n;this.availability.setNumber(n);
-    this.el.querySelectorAll('.fan-call,.fan-video,.fan-text,.fan-book').forEach(b=>b.hidden=!n);this.setDirect(n);this.chat.setNumber(n);
+    this.el.querySelectorAll('.fan-call,.fan-video,.fan-book').forEach(b=>b.hidden=!n);this.setDirect(n);this.chat.setNumber(n);
     this.el.querySelector('.fan-note').textContent=n?'':'Calls aren\'t set up for this space yet';
   }
   // Direct: the owner's own phone if their call number is a phone number, else the tour's WhatsApp contact.

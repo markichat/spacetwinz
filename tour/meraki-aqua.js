@@ -62,13 +62,6 @@ export class Robot{
  }
  const path=new T.Shape();path.moveTo(-.135,0);path.quadraticCurveTo(0,-.026,.135,0);path.bezierCurveTo(.117,-.2,-.117,-.2,-.135,0);
  this.mouth=add(head,new T.Mesh(new T.ShapeGeometry(path),mint),0,-.104,.662);
- this.dock=new T.Group();this.dock.name='Light dock';
- const d=this.dock;d.rotation.x=.22;
- for(const [y,r,h,m] of [[-.09,.78,.14,silver],[.002,.79,.055,mint],[.059,.79,.07,silver],[.095,.694,.018,trim]])
- add(d,new T.Mesh(new T.CylinderGeometry(r,r,h,64),m),0,y);
- ring(d,silver,.079,.752,.041);ring(d,mint,.109,.58,.018);
- this.glow=halo(d,0x60ffdc,2.7);this.glow.scale.y=1.05;this.glow.position.set(0,-.09,.82);
- this.ripple=ring(d,light(0x93ffed),.1,.78,.014);this.ripple.material.transparent=true;
  this.gesture('wave',2.4);
  }
  gesture(name,seconds=2){this.mode=name;this.end=this.t+seconds}
@@ -77,12 +70,8 @@ export class Robot{
  update(dt,flying=false,reduced=false,travel=0){
  this.t+=dt;const t=this.t,a=this.t<this.end?this.mode:'',wave=travel<.22&&(a==='wave'||a==='excited'),listen=travel<.22&&a==='think',rest=!flying&&!a;
  const k=reduced?1:1-Math.exp(-dt*10),lerp=(x,y)=>x+k*(y-x);
- if(this.wasFlying&&!flying)this.land=t;this.wasFlying=flying;
- const pulse=Math.min(1,(t-(this.land??-2))/1.2);
- this.ripple.visible=!reduced&&pulse<1;this.ripple.scale.setScalar(1+pulse*.6);this.ripple.material.opacity=1-pulse;
- this.glow.material.opacity=flying?.06:.4+.48*(1-pulse)+(reduced?0:.09*sin(t*3));
  this.lift=lerp(this.lift,+flying);const f=this.lift,b=this.rig;
- b.position.y=.043*(f-1)+(reduced?0:.012*sin(t*3)+f*.045*sin(t*4));
+ b.position.y=reduced?0:.034*sin(t*2.4)+f*.025*sin(t*4);
  const bank=flying&&(!a||a==="balance")&&!reduced?(a==="balance"?.14:.075)*sin(t*2.5):0; b.rotation.z=lerp(b.rotation.z,bank+(wave?.042:0));
  this.head.rotation.z=lerp(this.head.rotation.z,listen?-.245:wave?.13:reduced?0:.038*sin(t*1.7));
  this.head.rotation.y=lerp(this.head.rotation.y,0);
