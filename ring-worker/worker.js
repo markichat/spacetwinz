@@ -2,7 +2,9 @@
 // Wakes an owner's phone with a web push when a tour visitor calls and the SpaceTwinz Calls app is closed.
 // Also keeps visitor texts and booking requests, readable only by the owner's phones (owner key).
 // Storage: one Workers KV namespace bound as RING. No secrets to configure: push keys are created on first use.
-const ALLOWED = new Set(['https://markichat.github.io', 'https://spacetwinz.com', 'https://www.spacetwinz.com', 'http://localhost:8081', 'http://127.0.0.1:8081']);
+const ALLOWED = new Set(['https://markichat.github.io', 'https://spacetwinz.com', 'https://www.spacetwinz.com', 'https://tours.spacetwinz.com', 'http://localhost:8081', 'http://127.0.0.1:8081']);
+// Any https address on spacetwinz.com (e.g. tours.spacetwinz.com, app.spacetwinz.com) is ours too.
+const ours = o => ALLOWED.has(o) || /^https:\/\/([a-z0-9-]+\.)*spacetwinz\.com$/.test(o);
 const SUBJECT = 'mailto:matwalehub@gmail.com';
 const enc = new TextEncoder();
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -13,7 +15,7 @@ const validNumber = n => n.length >= 7 && n.length <= 12;
 
 function headers(origin) {
   const h = { 'content-type': 'application/json', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type', vary: 'Origin' };
-  if (ALLOWED.has(origin)) h['access-control-allow-origin'] = origin;
+  if (ours(origin)) h['access-control-allow-origin'] = origin;
   return h;
 }
 const json = (origin, code, obj) => new Response(JSON.stringify(obj), { status: code, headers: headers(origin) });
