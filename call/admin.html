@@ -152,9 +152,9 @@ dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:
 
   <section class="card" id="reelcard">
     <div class="reelbar"><h2>🎬 Reels</h2>
-      <select id="reelshape" aria-label="Reel shape"><option value="vertical">Vertical 9:16 · Reels, TikTok, Status</option><option value="square">Square 1:1 · Feed</option><option value="landscape">Landscape 16:9 · YouTube</option></select>
+      <select id="reelshape" aria-label="Reel shape"><option value="vertical">Vertical 9:16 · 4K · Reels, TikTok, Status</option><option value="square">Square 1:1 · 4K · Feed</option><option value="landscape">Landscape 16:9 · 4K · YouTube</option></select>
       <button id="reelall" type="button">Make reels for all spaces</button></div>
-    <p class="note" id="reelnote" style="margin-top:8px">Meraki records a 10-second walkthrough of each space, one after another (about 40 seconds each). Use this computer in Chrome or Edge: when the browser asks what to share, choose <b>This tab</b>, and keep this tab in front until it finishes. Download each reel from its row in the table above. Reels are kept on this computer, and when GitHub is connected they are also saved to your website so you can download them on any device.</p>
+    <p class="note" id="reelnote" style="margin-top:8px">Meraki walks through each space in order, takes a sharp 4K shot at every stop, and makes a 30-second 4K video (about a minute per space). Use Chrome or Edge and keep this tab open and in front until it finishes. Download each reel from its space’s ⋯ menu or row. Reels are kept on this computer, and when GitHub is connected they are also saved to your website.</p>
   </section>
 
   <section class="card">
@@ -193,7 +193,7 @@ dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:
 
 <script type="module">
 import { loadPeer, peerIdFor, cleanNumber, validNumber, formatNumber, toast, APP_URL } from './call-core.js?v=11';
-import { canRecord, askForTab, tabVideo, recordReel, fileName, wait } from '../tour/reel-core.js?v=3';
+import { canRecord, recordReel, fileName, wait, LENGTH } from '../tour/reel-core.js?v=4';
 const $ = id => document.getElementById(id);
 const REPO = 'markichat/spacetwinz', FILE = 'call/spaces.json';
 const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
@@ -427,12 +427,10 @@ async function publishReel(s, sh, blob, file) {
 let reeling = false;
 async function makeReels(list) {
   if (reeling) return;
-  if (!canRecord()) return toast('Open this dashboard on a computer in Chrome or Edge to make reels.');
+  if (!canRecord()) return toast('Open this dashboard in Chrome or Edge to make reels.');
   list = list.filter(s => s?.tourId); if (!list.length) return toast('Add a space first');
   reeling = true; $('reelall').disabled = true;
-  let tab;
-  try { tab = await askForTab(); } catch { reeling = false; $('reelall').disabled = false; return toast('Recording cancelled. Choose “This tab” to make reels.'); }
-  const video = await tabVideo(tab), sh = shape(), stage = $('reelstage'), frame = $('reelframe'), msg = $('reelmsg'), title = document.title;
+  const sh = shape(), stage = $('reelstage'), frame = $('reelframe'), msg = $('reelmsg'), title = document.title;
   let made = 0, failed = [];
   stage.hidden = false;
   for (const [k, s] of list.entries()) {
@@ -441,9 +439,8 @@ async function makeReels(list) {
     let win = null;
     for (let i = 0; i < 120; i++) { await wait(500); try { if (frame.contentWindow?.reelReady && frame.contentWindow.merakiReel) { win = frame.contentWindow; break; } } catch {} }
     if (!win) { failed.push(s.name); continue; }
-    msg.hidden = true; await wait(2800); // let Meraki finish his hello
     try {
-      const blob = await recordReel({ video, maker: win.merakiReel, shape: sh, name: s.name });
+      const blob = await recordReel({ maker: win.merakiReel, shape: sh, name: s.name, onProgress: t => { msg.textContent = `${s.name} (${k + 1} of ${list.length}): ${t}`; } });
       const file = fileName(s.name, blob, sh), key = s.tourId + ':' + sh, at = Date.now();
       await store(key, { blob, file, at });
       const old = reels.get(key); if (old?.where === 'here') URL.revokeObjectURL(old.url);
@@ -451,7 +448,7 @@ async function makeReels(list) {
       if (token()) { msg.hidden = false; msg.textContent = `Saving ${s.name} to your website…`; try { await publishReel(s, sh, blob, file); } catch (e) { failed.push(s.name + ' (saved here only: ' + e.message + ')'); } }
     } catch (e) { failed.push(s.name); }
   }
-  frame.src = 'about:blank'; stage.hidden = true; tab.getTracks().forEach(t => t.stop()); document.title = title;
+  frame.src = 'about:blank'; stage.hidden = true; document.title = title;
   reeling = false; $('reelall').disabled = false; render();
   toast(made ? `${made} reel${made > 1 ? 's' : ''} ready. Tap “⬇ Reel” on a space to download.` + (failed.length ? ' Not done: ' + failed.join(', ') : '') : 'No reels made' + (failed.length ? ': ' + failed.join(', ') : ''));
 }

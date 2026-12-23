@@ -1,48 +1,68 @@
 // Shared reel recorder (used by Meraki in the tour and by the manager's dashboard).
 // Records a captured browser tab into a branded 10-second video, cropped to the chosen shape.
-export const LENGTH = 10.5; // seconds
+export const LENGTH = 30; // seconds
+// 4K output. Each stop is rendered by Matterport at full 4K (not a screen recording).
 export const SHAPES = {
-  vertical: { label: 'Vertical 9:16', note: 'Reels, TikTok, Status, Shorts', w: 720, h: 1280 },
-  square: { label: 'Square 1:1', note: 'Instagram & Facebook feed', w: 1080, h: 1080 },
-  landscape: { label: 'Landscape 16:9', note: 'YouTube, Facebook, X', w: 1280, h: 720 },
+  vertical: { label: 'Vertical 9:16 · 4K', note: 'Reels, TikTok, Status, Shorts', w: 2160, h: 3840 },
+  square: { label: 'Square 1:1 · 4K', note: 'Instagram & Facebook feed', w: 2160, h: 2160 },
+  landscape: { label: 'Landscape 16:9 · 4K', note: 'YouTube, Facebook, X', w: 3840, h: 2160 },
 };
 export const wait = ms => new Promise(r => setTimeout(r, ms));
-export const canRecord = () => !!(navigator.mediaDevices?.getDisplayMedia && window.MediaRecorder && HTMLCanvasElement.prototype.captureStream);
-export const askForTab = () => navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30, displaySurface: 'browser' }, audio: false, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude', monitorTypeSurfaces: 'exclude' });
-export async function tabVideo(stream) {
-  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = stream;
-  await v.play().catch(() => {}); for (let i = 0; i < 40 && !v.videoWidth; i++) await wait(50); return v;
-}
-// video: the captured tab. maker: a ReelMaker in the page being shown (same window or a same-site iframe
-// that fills the window). Returns the finished video Blob.
-export async function recordReel({ video, maker, shape = 'vertical', name }) {
+export const canRecord = () => !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream);
+const ease = x => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+
+// maker: a ReelMaker in a tour page (same window or a same-site iframe). It plans an orderly route,
+// then takes a 4K shot at every stop facing the way it walks. The shots become one smooth 30-second
+// video: a slow push forward into each view, blending into the next, a look around at the end.
+// onProgress(text) reports what is happening. Returns the finished video Blob.
+export async function recordReel({ maker, shape = 'vertical', name, onProgress = () => {} }) {
   const S = SHAPES[shape] || SHAPES.vertical;
-  const W = innerWidth, H = innerHeight, ratio = S.w / S.h;
-  let cw = W, ch = H; if (W / H > ratio) cw = H * ratio; else ch = W / ratio;
-  const frame = { x: (W - cw) / 2, y: (H - ch) / 2, w: cw, h: ch };
-  maker.enter(frame);
+  const title = name || maker.name();
+  const plan = maker.plan(8);
+  const shots = [];
+  const stops = plan.shots;
+  for (let k = 0; k < stops.length; k++) {
+    onProgress(`Taking 4K shot ${k + 1} of ${stops.length}…`);
+    try { shots.push({ img: await loadImg(await maker.shoot(stops[k], S.w, S.h)), look: stops[k].look }); } catch {}
+  }
+  if (!shots.length) throw Error('Could not take any shots of this space');
+
   const canvas = document.createElement('canvas'); canvas.width = S.w; canvas.height = S.h;
   const g = canvas.getContext('2d');
-  const types = ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1.42E01F', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+  const types = ['video/mp4;codecs=avc1.640033', 'video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
   const mime = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
-  const rec = new MediaRecorder(canvas.captureStream(30), { mimeType: mime, videoBitsPerSecond: 6e6 });
+  const rec = new MediaRecorder(canvas.captureStream(30), { mimeType: mime, videoBitsPerSecond: 16e6 });
   const parts = []; rec.ondataavailable = e => e.data.size && parts.push(e.data);
   const done = new Promise(r => rec.onstop = r);
-  try {
-    await Promise.race([maker.prepare(), wait(8000)]); // jump to the best starting point (not recorded)
-    const title = name || maker.name(), t0 = performance.now(), end = t0 + LENGTH * 1000;
-    const draw = () => {
-      const t = (performance.now() - t0) / 1000, sx = video.videoWidth / W, sy = video.videoHeight / H;
-      if (video.videoWidth) g.drawImage(video, frame.x * sx, frame.y * sy, frame.w * sx, frame.h * sy, 0, 0, S.w, S.h);
-      overlay(g, S, title, t);
-      if (rec.state === 'recording') requestAnimationFrame(draw);
+  const n = shots.length, seg = LENGTH / n, fade = Math.min(0.9, seg * 0.3);
+  // One shot with its gentle camera move (push forward, or a slow pan for look-around shots).
+  const paint = (shot, p, alpha) => {
+    const z = 1 + 0.13 * ease(Math.min(1, Math.max(0, p)));
+    const w = S.w * z, h = S.h * z, dx = shot.look ? (z - 1) * S.w * (p - 0.5) * 0.9 : 0;
+    g.globalAlpha = alpha; g.drawImage(shot.img, (S.w - w) / 2 - dx, (S.h - h) / 2, w, h); g.globalAlpha = 1;
+  };
+  const frame = t => {
+    const k = Math.min(n - 1, Math.floor(t / seg)), p = (t - k * seg) / seg;
+    g.fillStyle = '#000'; g.fillRect(0, 0, S.w, S.h);
+    paint(shots[k], (t - k * seg) / (seg + fade), 1);
+    const into = t - (k + 1) * seg + fade; // blend into the next stop
+    if (k + 1 < n && into > 0) paint(shots[k + 1], into / (seg + fade), ease(Math.min(1, into / fade)));
+    overlay(g, S, title, t);
+  };
+  onProgress('Making the 30-second video…');
+  rec.start(500);
+  const t0 = performance.now();
+  await new Promise(res => {
+    const tick = () => {
+      const t = (performance.now() - t0) / 1000;
+      if (t >= LENGTH) { frame(LENGTH - 0.001); return res(); }
+      frame(t); onProgress(`Making the video… ${Math.floor(t)} of ${LENGTH} s`);
+      requestAnimationFrame(tick);
     };
-    maker.robot?.gesture?.('excited', 3);
-    rec.start(250); draw();
-    await Promise.race([maker.walk(end - 1900).catch(() => {}), wait(end - performance.now())]); // never longer than the reel
-    const left = end - performance.now(); if (left > 0) await wait(left);
-    rec.stop(); await done;
-  } finally { if (rec.state === 'recording') rec.stop(); maker.exit(); }
+    requestAnimationFrame(tick);
+  });
+  await wait(150); rec.stop(); await done;
   return new Blob(parts, { type: (mime || 'video/webm').split(';')[0] });
 }
 export const fileName = (name, blob, shape = 'vertical') => 'SpaceTwinz-' + String(name).replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') + '-' + shape + '-reel.' + (blob.type.includes('mp4') ? 'mp4' : 'webm');

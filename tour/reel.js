@@ -1,5 +1,5 @@
 import {PROPERTY as P, tourLink} from './property.js';
-import { SHAPES, canRecord, askForTab, tabVideo, recordReel, fileName, wait } from './reel-core.js?v=3';
+import { SHAPES, LENGTH, canRecord, recordReel, fileName, wait } from './reel-core.js?v=4';
 
 // Meraki makes a 10-second walkthrough reel of the space for social media.
 // It records this browser tab (the visitor picks "This tab"), hides the buttons, walks forward through
@@ -48,82 +48,69 @@ export class ReelMaker {
     if (this.busy) return;
     if (!this.supported()) {
       return this.card(`<button class="x" aria-label="Close">×</button><h2>🎬 Make a reel</h2>
-<p class="warn">Reels are recorded on a computer. Open this tour on your laptop in <b>Chrome</b> or <b>Edge</b>, then tap <b>Make a reel</b> again.</p>
-<p class="fine">Phone browsers can't record a tour yet.</p>`);
+<p class="warn">This browser can't make videos. Open this tour in <b>Chrome</b> or <b>Edge</b> and tap <b>Make a reel</b> again.</p>`);
     }
     this.card(`<button class="x" aria-label="Close">×</button><h2>🎬 Make a reel</h2>
-<p>Meraki walks through <b>${this.name().replace(/[<>&]/g, '')}</b> for 10 seconds and gives you a video to post.</p>
+<p>Meraki walks through <b>${this.name().replace(/[<>&]/g, '')}</b> in order, takes a sharp 4K shot at every stop, and makes a ${LENGTH}-second video to post.</p>
 <div class="shapes">${Object.entries(SHAPES).map(([k, v], i) => `<label><input type="radio" name="shape" value="${k}" ${i ? '' : 'checked'}><span><b>${v.label}</b><small>${v.note}</small></span></label>`).join('')}</div>
-<button class="go" type="button">Start recording</button>
-<p class="fine">Your browser will ask what to share: choose <b>This tab</b>, then <b>Share</b>. Keep this tab in front for 10 seconds.</p>`);
+<button class="go" type="button">Make my reel</button>
+<p class="fine">Takes about a minute. Keep this tab open and in front until it's done.</p>`);
     this.box.querySelector('.go').onclick = () => this.record(this.box.querySelector('input[name=shape]:checked').value);
     this.box.querySelector('.go').focus();
   }
 
-  // Plan the best reel route through the whole space: up to 3 moves, smooth turns, as far as possible.
-  // The camera jumps to the route's start before recording, so it works wherever the visitor is standing.
-  plan() {
+  // Plan an orderly reel route through the space: forward steps of a comfortable length, gentle turns,
+  // no going back, as long as possible (up to maxMoves). Returns the 4K shots to take: one per stop,
+  // facing the way Meraki walks, plus a slow look around at the end.
+  plan(maxMoves = 8) {
     const nav = this.nav, cur = nav.current;
     const floor = cur?.floorInfo?.id;
     const nodes = [...new Set(nav.sweeps.values())].filter(s => s.position && s.enabled !== false && (floor === undefined || s.floorInfo?.id === floor));
     const byId = new Map(nodes.map(s => [s.sid, s]));
     const d = (a, b) => Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z);
-    const links = s => (s.neighbors || []).map(id => byId.get(nav.sweeps.get(id)?.sid)).filter(t => t && t.sid !== s.sid && d(s, t) > 0.5 && d(s, t) < 6.5);
     const yaw = (a, b) => Math.atan2(-(b.position.x - a.position.x), -(b.position.z - a.position.z)) * 180 / Math.PI;
     const turn = (y1, y2) => Math.abs(((y2 - y1 + 540) % 360) - 180);
-    let best = null;
+    const links = new Map(nodes.map(s => [s.sid, (s.neighbors || []).map(id => byId.get(nav.sweeps.get(id)?.sid)).filter(t => t && t.sid !== s.sid && d(s, t) > 0.9 && d(s, t) < 5.5)]));
+    let best = null, budget = 150000;
     const visit = (path, score) => {
+      if (--budget < 0) return;
       const moves = path.length - 1;
-      const total = score + moves * 1.4 + (path[0] === cur ? 0.3 : 0);
+      const total = score + moves * 2 + (path[0] === cur ? 0.5 : 0);
       if (moves && (!best || total > best.score)) best = { path: [...path], score: total };
-      if (moves === 3) return;
+      if (moves === maxMoves) return;
       const here = path[path.length - 1];
-      for (const next of links(here)) {
-        if (path.includes(next)) continue;
-        let add = Math.min(d(here, next), 3.5);
-        if (moves) { const t = turn(yaw(path[moves - 1], here), yaw(here, next)); if (t > 125) continue; add -= (t / 90) ** 2 * 1.3; }
-        path.push(next); visit(path, score + add); path.pop();
-      }
+      const options = links.get(here.sid).filter(t => !path.includes(t)).map(t => {
+        const t1 = moves ? turn(yaw(path[moves - 1], here), yaw(here, t)) : 0;
+        return { t, t1, gain: Math.min(d(here, t), 3) - (t1 / 90) ** 2 * 1.6 };
+      }).filter(o => o.t1 <= 100).sort((a, b) => b.gain - a.gain).slice(0, 3);
+      for (const o of options) { path.push(o.t); visit(path, score + o.gain); path.pop(); }
     };
     for (const start of nodes) visit([start], 0);
-    if (!best) return { start: cur, steps: [] };
-    const p = best.path;
-    return { start: p[0], steps: p.slice(1).map((s, k) => ({ sweep: s, yaw: yaw(p[k], s) })) };
+    const p = best ? best.path : [cur].filter(Boolean);
+    const shots = p.map((s, k) => ({ sid: s.sid, yaw: k + 1 < p.length ? yaw(s, p[k + 1]) : (k ? yaw(p[k - 1], s) : 0) }));
+    const last = shots[shots.length - 1];
+    if (last) shots.push({ sid: last.sid, yaw: last.yaw + 55, look: true }, { sid: last.sid, yaw: last.yaw + 110, look: true });
+    return { shots };
   }
 
-  async walk(stopAt) {
-    const sdk = this.sdk, steps = this.route?.steps || [];
-    // Every camera step has a time limit, so one stuck move can never hang the reel.
-    const limit = (p, ms) => Promise.race([Promise.resolve(p).catch(() => {}), wait(ms)]);
-    for (const step of steps) {
-      if (performance.now() > stopAt - 1800) break;
-      await limit(this.nav.walkTo(step.sweep.sid, { x: -6, y: step.yaw }), 6500);
-    }
-    // Gentle look-around until the end card.
-    while (performance.now() < stopAt - 100) await limit(sdk.Camera.rotate(10, 0, { speed: 9 }), Math.min(1300, Math.max(100, stopAt - performance.now())));
-  }
-
-  // Jump (no animation) to the start of the planned route, facing the first move.
-  async prepare() {
-    const sdk = this.sdk; this.route = this.plan();
-    const r = this.route, face = r.steps[0]?.yaw ?? 0;
-    const limit = (p, ms) => Promise.race([Promise.resolve(p).catch(() => {}), wait(ms)]);
-    try {
-      if (r.start && r.start.sid !== this.nav.current?.sid) await limit(sdk.Sweep.moveTo(r.start.sid, { transition: sdk.Sweep.Transition.INSTANT, rotation: { x: -6, y: face } }), 4000);
-      else await limit(sdk.Camera.setRotation({ x: -6, y: face }, { speed: 200 }), 2000);
-    } catch {}
+  // Stand at a stop, face the way we walk, let the sharp panorama load, and render a 4K view.
+  async shoot(stop, w, h) {
+    const sdk = this.sdk, limit = (p, ms) => Promise.race([Promise.resolve(p).catch(() => {}), wait(ms)]);
+    if (stop.sid !== this.nav.current?.sid) await limit(sdk.Sweep.moveTo(stop.sid, { transition: sdk.Sweep.Transition.INSTANT, rotation: { x: -4, y: stop.yaw } }), 6000);
+    else await limit(sdk.Camera.setRotation({ x: -4, y: stop.yaw }, { speed: 400 }), 3000);
     await limit(sdk.Camera.zoomTo(0.7), 1500);
-    await wait(700);
+    await wait(1300);
+    return await sdk.Renderer.takeScreenShot({ width: w, height: h }, { mattertags: false, sweeps: false });
   }
 
   async record(shape) {
     if (this.busy) return; this.busy = true;
-    let tab;
-    try { tab = await askForTab(); } catch { this.busy = false; return this.open(); }
-    this.box.hidden = true;
+    this.card('<h2>🎬 Making your reel</h2><p class="prog">Planning the walk…</p><p class="fine">Keep this tab open and in front.</p>');
+    const prog = this.box.querySelector('.prog');
     let blob;
-    try { blob = await recordReel({ video: await tabVideo(tab), maker: this, shape }); }
-    finally { tab.getTracks().forEach(t => t.stop()); this.busy = false; }
+    try { blob = await recordReel({ maker: this, shape, onProgress: t => { prog.textContent = t; } }); }
+    catch (e) { this.busy = false; return this.card('<button class="x" aria-label="Close">×</button><h2>Reel not made</h2><p class="warn">' + String(e.message || e).replace(/[<>&]/g, '') + '</p>'); }
+    this.busy = false;
     this.result(blob, shape);
   }
 
