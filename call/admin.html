@@ -85,9 +85,11 @@ td small a{color:#fff!important}
 .folders button span{font-weight:500;opacity:.7}.folders hr{border:0;border-top:1px solid #262626;margin:8px 0}
 .folders .flabel{font-size:11px;letter-spacing:1.2px;color:#777;padding:6px 12px 2px;text-transform:uppercase}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;align-content:start}
-.sp{position:relative;background:#0a0a0a;border:1px solid #262626;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;transition:border-color .15s,transform .15s}
+.sp{position:relative;background:#0a0a0a;border:1px solid #262626;border-radius:14px;overflow:visible;display:flex;flex-direction:column;transition:border-color .15s,transform .15s}
 .sp:hover{border-color:#6a6a6a;transform:translateY(-2px)}
-.sp .thumb{position:relative;display:block;aspect-ratio:16/9;background:#1a1a1a center/cover no-repeat}
+.sp .thumb{position:relative;display:block;aspect-ratio:16/9;background:#1a1a1a center/cover no-repeat;border-radius:13px 13px 0 0;overflow:hidden}
+.sp:has(.menu:not([hidden])){z-index:6}
+.grid.list .sp .thumb{border-radius:13px 0 0 13px}
 .sp .thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .sp .b3d{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.65);color:#fff;font:800 11px 'Segoe UI',system-ui,sans-serif;letter-spacing:1px;padding:4px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.35)}
 .sp .st{position:absolute;right:10px;top:10px;font:700 11px 'Segoe UI',system-ui,sans-serif;padding:4px 9px;border-radius:12px;background:rgba(0,0,0,.65);color:#fff;border:1px solid rgba(255,255,255,.35)}
@@ -97,7 +99,7 @@ td small a{color:#fff!important}
 .sp .meta{grid-column:1;font-size:12.5px;color:#9a9a9a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sp .more{grid-row:1/3;grid-column:2;align-self:center;min-height:34px;width:34px;padding:0;border-radius:50%;background:transparent;color:#fff;border:1px solid #333;font-size:18px;line-height:1}
 .sp .more:hover{background:#1f1f1f}
-.menu{position:absolute;right:10px;bottom:52px;z-index:5;background:#fff;color:#000;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.6);padding:6px;min-width:190px;display:flex;flex-direction:column}
+.menu{position:absolute;right:10px;top:calc(100% - 8px);z-index:7;background:#fff;color:#000;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.6);padding:6px;min-width:190px;display:flex;flex-direction:column}
 .menu[hidden]{display:none}
 .menu a,.menu button{display:flex;justify-content:flex-start;gap:10px;min-height:38px;padding:0 12px;border-radius:8px;background:transparent;color:#000;font:600 14px 'Segoe UI',system-ui,sans-serif;text-decoration:none;border:0;width:100%}
 .menu a:hover,.menu button:hover{background:#eee}
@@ -105,7 +107,7 @@ td small a{color:#fff!important}
 .grid.list .sp{flex-direction:row;align-items:center}
 .grid.list .sp .thumb{width:150px;flex:none;aspect-ratio:16/9}
 .grid.list .sp .info{flex:1;padding:8px 14px}
-.grid.list .sp .b3d{display:none}.grid.list .menu{bottom:auto;top:46px}
+.grid.list .sp .b3d{display:none}.grid.list .menu{top:calc(100% - 4px)}
 .libempty{grid-column:1/-1;color:#9a9a9a;padding:30px;text-align:center;border:1px dashed #333;border-radius:14px}
 dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:600 16px 'Segoe UI',system-ui,sans-serif}
 @media(max-width:760px){.libbody{grid-template-columns:1fr}.folders{flex-direction:row;overflow-x:auto;gap:6px}.folders button{width:auto;white-space:nowrap;gap:8px}.folders hr,.folders .flabel{display:none}.grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}}
