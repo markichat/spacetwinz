@@ -62,7 +62,9 @@ $('space-sticker').textContent = P.propertyName;
 
 // ---------------- Matterport ----------------
 const iframe = $('showcase');
-iframe.src = `https://my.matterport.com/show/?m=${P.tourId}&play=1&qs=1&title=0&brand=0&help=0&applicationKey=${P.sdkKey}`;
+// Recording a reel: hide Matterport's tags, highlight strip and extra buttons (official link options).
+const REEL_URL=new URLSearchParams(location.search).has('reel')?'&mt=0&hr=0&gt=0&f=0&search=0&vr=0&pin=0':'';
+iframe.src = `https://my.matterport.com/show/?m=${P.tourId}&play=1&qs=1&title=0&brand=0&help=0${REEL_URL}&applicationKey=${P.sdkKey}`;
 
 async function loadSdk() {
   try {
