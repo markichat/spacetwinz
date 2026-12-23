@@ -177,8 +177,8 @@ if(REEL_AUTO)document.body.classList.add('reel-mode');
   // so visitors never see Matterport's own loading screen.
   await new Promise(done=>{const t=setTimeout(done,25000);try{sdk.App.state.subscribe(st=>{if(st.phase===sdk.App.Phase.PLAYING){clearTimeout(t);done()}})}catch{clearTimeout(t);done()}});
   // Matterport shows its "Powered by Matterport" badge for a few seconds once the space appears;
-  // wait it out behind the opening screen (not for reels, which hide it themselves).
-  if(!REEL_AUTO)await new Promise(r=>setTimeout(r,6000));
+  // wait it out behind the opening screen (also before recording a reel).
+  await new Promise(r=>setTimeout(r,6000));
   setStatus('Tour connected');$('startBtn').disabled=false;$('startBtn').textContent='Enter tour';
   // Opened by the manager's dashboard to record a reel: enter straight away, no aerial intro.
   if(REEL_AUTO)setTimeout(()=>$('startBtn').click(),300);
