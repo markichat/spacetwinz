@@ -63,40 +63,57 @@ export class ReelMaker {
     this.box.querySelector('.go').focus();
   }
 
-  // Pick a forward route through connected scan points on this floor.
-  route(n = 3) {
-    const nav = this.nav, start = nav.current; if (!start) return [];
+  // Plan the best reel route through the whole space: up to 3 moves, smooth turns, as far as possible.
+  // The camera jumps to the route's start before recording, so it works wherever the visitor is standing.
+  plan() {
+    const nav = this.nav, cur = nav.current;
+    const floor = cur?.floorInfo?.id;
+    const nodes = [...new Set(nav.sweeps.values())].filter(s => s.position && s.enabled !== false && (floor === undefined || s.floorInfo?.id === floor));
+    const byId = new Map(nodes.map(s => [s.sid, s]));
     const d = (a, b) => Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z);
-    const path = []; let here = start, seen = new Set([start.sid]), dir = null;
-    for (let i = 0; i < n; i++) {
-      const options = (here.neighbors || []).map(id => nav.sweeps.get(id))
-        .filter(s => s && !seen.has(s.sid) && s.enabled !== false && s.position && (!start.floorInfo?.id || s.floorInfo?.id === start.floorInfo.id) && d(s, here) > 0.6 && d(s, here) < 4.5);
-      if (!options.length) break;
-      // Keep walking the same way; prefer points that take us further from the start.
-      const score = s => { const v = { x: s.position.x - here.position.x, z: s.position.z - here.position.z }, len = Math.hypot(v.x, v.z) || 1;
-        const straight = dir ? (v.x * dir.x + v.z * dir.z) / len : 0; return d(s, start) * 0.6 + straight * 1.2 + Math.min(len, 2.5) * 0.3; };
-      // Never double back: skip points behind the way we are walking.
-      const ahead = dir ? options.filter(s => { const vx = s.position.x - here.position.x, vz = s.position.z - here.position.z; return (vx * dir.x + vz * dir.z) / (Math.hypot(vx, vz) || 1) > 0.25; }) : options;
-      if (!ahead.length) break;
-      const next = ahead.sort((a, b) => score(b) - score(a))[0];
-      dir = { x: (next.position.x - here.position.x), z: (next.position.z - here.position.z) }; const l = Math.hypot(dir.x, dir.z) || 1; dir.x /= l; dir.z /= l;
-      path.push({ sweep: next, yaw: Math.atan2(-dir.x, -dir.z) * 180 / Math.PI }); seen.add(next.sid); here = next;
-    }
-    return path;
+    const links = s => (s.neighbors || []).map(id => byId.get(nav.sweeps.get(id)?.sid)).filter(t => t && t.sid !== s.sid && d(s, t) > 0.5 && d(s, t) < 6.5);
+    const yaw = (a, b) => Math.atan2(-(b.position.x - a.position.x), -(b.position.z - a.position.z)) * 180 / Math.PI;
+    const turn = (y1, y2) => Math.abs(((y2 - y1 + 540) % 360) - 180);
+    let best = null;
+    const visit = (path, score) => {
+      const moves = path.length - 1;
+      const total = score + moves * 1.4 + (path[0] === cur ? 0.3 : 0);
+      if (moves && (!best || total > best.score)) best = { path: [...path], score: total };
+      if (moves === 3) return;
+      const here = path[path.length - 1];
+      for (const next of links(here)) {
+        if (path.includes(next)) continue;
+        let add = Math.min(d(here, next), 3.5);
+        if (moves) { const t = turn(yaw(path[moves - 1], here), yaw(here, next)); if (t > 125) continue; add -= (t / 90) ** 2 * 1.3; }
+        path.push(next); visit(path, score + add); path.pop();
+      }
+    };
+    for (const start of nodes) visit([start], 0);
+    if (!best) return { start: cur, steps: [] };
+    const p = best.path;
+    return { start: p[0], steps: p.slice(1).map((s, k) => ({ sweep: s, yaw: yaw(p[k], s) })) };
   }
 
   async walk(stopAt) {
-    const sdk = this.sdk, path = this.route(3);
-    try { await sdk.Camera.zoomTo(0.7); } catch {}
-    // Look slowly into the space first.
-    const first = path[0];
-    try { await sdk.Camera.setRotation({ x: -6, y: first ? first.yaw : 0 }, { speed: 40 }); } catch { try { await sdk.Camera.rotate(25, 0, { speed: 20 }); } catch {} }
-    for (const step of path) {
+    const sdk = this.sdk, steps = this.route?.steps || [];
+    for (const step of steps) {
       if (performance.now() > stopAt - 1800) break;
       try { await this.nav.walkTo(step.sweep.sid, { x: -6, y: step.yaw }); } catch { break; }
     }
     // Gentle look-around until the end card.
     while (performance.now() < stopAt) { try { await sdk.Camera.rotate(14, 0, { speed: 9 }); } catch { await wait(300); } }
+  }
+
+  // Jump (no animation) to the start of the planned route, facing the first move.
+  async prepare() {
+    const sdk = this.sdk; this.route = this.plan();
+    const r = this.route, face = r.steps[0]?.yaw ?? 0;
+    try {
+      if (r.start && r.start.sid !== this.nav.current?.sid) await sdk.Sweep.moveTo(r.start.sid, { transition: sdk.Sweep.Transition.INSTANT, rotation: { x: -6, y: face } });
+      else await sdk.Camera.setRotation({ x: -6, y: face }, { speed: 200 });
+    } catch {}
+    try { await sdk.Camera.zoomTo(0.7); } catch {}
+    await wait(700);
   }
 
   async record(shape) {
@@ -133,7 +150,7 @@ export class ReelMaker {
       overlay(g, S, name, t);
       if (rec.state === 'recording') requestAnimationFrame(draw);
     };
-    await wait(450); // let the hidden buttons and the tab share bar settle
+    await this.prepare(); // jump to the best starting point (not recorded)
     this.robot?.gesture?.('excited', 3);
     rec.start(250); draw();
     await this.walk(end - 1900);
