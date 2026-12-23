@@ -39,7 +39,7 @@ body #meraki:not(.small){bottom:calc(max(14px,env(safe-area-inset-bottom)) + 52p
 
 <script type="module">
 import * as THREE from 'three';
-import { stage } from './meraki-stage.js?v=hover1';
+import { stage } from './meraki-stage.js?v=pinned1';
 import { KioInteraction } from './kio-interaction.js';
 import { ContactThought } from './contact-thought.js?v=hover1';
 import { addShareButton } from './share-tour.js?v=1';
@@ -104,7 +104,7 @@ const kioInteraction = new KioInteraction(robot,hud.camera,{active:()=>started,o
  contactThought.hide(); guide?.toggle();
 }});
 function labelMeraki(){
- const label=guide?'Ask Meraki':'Wave to Meraki';
+ const label=guide?'Ask Meraki':'Make Meraki smile';
  kioInteraction.button.setAttribute('aria-label',label);
  kioInteraction.button.title=label;
  kioInteraction.button.querySelector('span').textContent=label;
@@ -117,8 +117,7 @@ function resize() {
 }
 window.addEventListener('resize', resize); resize();
 
-// The tour camera also projects navigation points; unproject Meraki's flying screen anchor
-// with that same camera so turning, pitching and changing rooms never lose him.
+// Walking motion applies only to the tour and navigation layer.
 let floorY=null, haveProjection=false, inside=true, started=false;
 let travelT=0, previousPose=null, stride=0, energy=0;
 let walkUntil=0;
@@ -150,36 +149,16 @@ function onPose(pose){
   inside=!pose.mode||String(pose.mode).toLowerCase().includes('inside');
 }
 const clock=new THREE.Clock();
-let airborne=0,welcome=0;
-function greet(){
- started=true;robot.react();welcome=2.55;
-}
+function greet(){started=true;robot.react()}
 function tick(){
  const dt=Math.min(clock.getDelta(),.1);
  if(!haveProjection)camera.updateProjectionMatrix();
  camera.updateMatrixWorld(true);
- const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- const moving=travelT>0||performance.now()<walkUntil;
  walkFrame(dt);
- if(moving)airborne=1.3;else airborne=Math.max(0,airborne-dt);
- const puck=navigation?.sweeps.get(window.merakiLead?.sid)?.puckPosition;
- const point=puck&&new THREE.Vector3(puck.x,puck.y+.85,puck.z).project(camera);
- const ahead=point&&navigation.current?.sid!==window.merakiLead.sid&&Math.abs(point.x)<.76&&Math.abs(point.y)<.7&&Math.abs(point.z)<1;
- const size=Math.min(innerWidth<530?40:55,innerHeight*.115,innerWidth*.115);
- // While recording a reel, Meraki stays inside the recorded frame.
- const fr=window.reelFrame,fx=fr?fr.x:0,fw=fr?fr.w:innerWidth,fy=fr?fr.y:0;
- const homeX=fx+fw-size*1.65-12,homeY=fy+size*1.42+24;
- if(contactThought.open||moving||ahead||reduced)welcome=0;
- const greetFlight=welcome>0&&welcome<2.32;
- welcome=Math.max(0,welcome-dt);
- // Meraki stays docked in the top-right corner (no flying around the room).
- const fly=false;
- const x=fly?(ahead?(point.x+1)*innerWidth/2:fx+fw*(greetFlight?.55:.72)):homeX;
- const y=fly?(ahead?(1-point.y)*innerHeight/2:innerHeight*(greetFlight?.43:.45)):homeY;
  navigation?.update(started&&inside&&!window.reelMode,clock.elapsedTime);
  renderer.render(scene,camera);
  robot.talking=!!window.speechSynthesis?.speaking;
- hud.draw(dt,{x,y,size:fly?size*.83:size,fly,active:started});
+ hud.draw(dt,started);
  kioInteraction.update();contactThought.update(started);
  requestAnimationFrame(tick);
 }

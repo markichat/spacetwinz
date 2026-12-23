@@ -62,37 +62,21 @@ export class Robot{
  }
  const path=new T.Shape();path.moveTo(-.135,0);path.quadraticCurveTo(0,-.026,.135,0);path.bezierCurveTo(.117,-.2,-.117,-.2,-.135,0);
  this.mouth=add(head,new T.Mesh(new T.ShapeGeometry(path),mint),0,-.104,.662);
- this.gesture('wave',2.4);
+ 
  }
  gesture(name,seconds=2){this.mode=name;this.end=this.t+seconds}
- react(){this.gesture('wave');return 'wave'}
+ react(){this.gesture('happy');return 'happy'}
  setAttention(x,y){this.ax=clamp(x,-1,1);this.ay=clamp(y,-1,1)}
- update(dt,flying=false,reduced=false,travel=0){
- this.t+=dt;const t=this.t,a=this.t<this.end?this.mode:'',wave=travel<.22&&(a==='wave'||a==='excited'),listen=travel<.22&&a==='think',rest=!flying&&!a;
- const k=reduced?1:1-Math.exp(-dt*10),lerp=(x,y)=>x+k*(y-x);
- this.lift=lerp(this.lift,+flying);const f=this.lift,b=this.rig;
- b.position.y=reduced?0:.034*sin(t*2.4)+f*.025*sin(t*4);
- const bank=flying&&(!a||a==="balance")&&!reduced?(a==="balance"?.14:.075)*sin(t*2.5):0; b.rotation.z=lerp(b.rotation.z,bank+(wave?.042:0));
- this.head.rotation.z=lerp(this.head.rotation.z,listen?-.245:wave?.13:reduced?0:.038*sin(t*1.7));
- this.head.rotation.y=lerp(this.head.rotation.y,0);
- this.head.rotation.x=lerp(this.head.rotation.x,listen?.08:0);
- this.mouth.scale.y=listen?.29:this.talking?.67+.32*sin(t*19):.91;
+ update(dt){
+ this.t+=dt;
+ const t=this.t,a=t<this.end?this.mode:'';
+ this.mouth.scale.y=a==='think'?.29:this.talking?.67+.32*sin(t*19):.91;
  for(const {s,eye,happy,hand} of this.parts){
- happy.visible=a==='happy'||a==='excited'||(rest&&t%9>7.5);
- eye.visible=!happy.visible;eye.scale.y=.138*(1-.94*Math.pow(Math.max(0,cos(t*1.655)),160));
- const raised=wave&&s<0||listen&&s>0;
- const open=wave||listen||a==='shrug'||a==='happy'||a==='excited';
- const sway=reduced?0:.024*sin(t*3);
- const height=raised?(listen?-.06:.14):open?-.27:-.39;
- const angle=raised?2.86:open?1.98:1.08;
- const flick=raised&&wave&&!reduced?.49*sin(t*9):0;
- hand.position.x=lerp(hand.position.x,s*(raised?1.21:1.065-.19*travel));
- hand.position.y=lerp(hand.position.y,height+sway-s*bank-.11*travel);
- hand.position.z=lerp(hand.position.z,.12-.54*travel);
- hand.rotation.z=lerp(hand.rotation.z,s*angle-bank+flick);
- hand.rotation.x=lerp(hand.rotation.x,raised?-.06:-.26+.77*travel);
- hand.rotation.y=lerp(hand.rotation.y,raised?0:-s*.18);
-
+   happy.visible=a==='happy'||a==='excited'||(!a&&t%9>7.5);
+   eye.visible=!happy.visible;
+   eye.scale.y=.138*(1-.94*Math.pow(Math.max(0,cos(t*1.655)),160));
+   hand.position.set(s*1.065,-.39,.12);
+   hand.rotation.set(-.26,-s*.18,s*1.08);
  }
  }
 }

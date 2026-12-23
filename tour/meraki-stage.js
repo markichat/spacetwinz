@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {Robot} from './meraki-aqua.js?v=hover1';
+import {Robot} from './meraki-aqua.js?v=pinned1';
 export function stage(renderer){
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,3000),robot=new Robot();
  // Soft window reflections, prefiltered once for the enamel and curved face.
@@ -13,35 +13,15 @@ export function stage(renderer){
  camera.position.z=1200;scene.add(robot.group,new T.HemisphereLight(0xf4ffff,0xdeb797,.55));
  for(const [x,y,z,p]of [[-4,6,5,1.66],[4,1,2,.45],[2,4,-4,3.1]]){
  const l=new T.DirectionalLight(0xffffff,p);l.position.set(x,y,z);scene.add(l)}
- const pos=new T.Vector3(),target=new T.Vector3();
- let init=false,last=0,lastH=0,moving=false,yaw=0,pitch=0,travel=0;
- function draw(dt,{x,y,size,fly=false,turn=0,active=true}){
- const w=innerWidth,h=innerHeight,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
- Object.assign(camera,{left:0,right:w,top:h,bottom:0});camera.updateProjectionMatrix();camera.updateMatrixWorld();
- const r=robot.group;
- target.set(x,h-y,size);
- // Turn toward the projected destination before accelerating. Separate
- // start/stop radii prevent tiny camera movements from restarting the turn.
- const snap=!init||reduce||last!==w||lastH!==h;
- if(snap){pos.copy(target);yaw=pitch=travel=0;moving=false}
- const dx=target.x-pos.x,dy=target.y-pos.y,dist=Math.hypot(dx,dy);
- moving=dist>Math.max(3,size*(moving?.11:.35));
- const aimYaw=moving?Math.atan2(dx,Math.max(dist*.31,Math.abs(dy)*.48)):0;
- const aimPitch=moving?-Math.atan2(dy,Math.hypot(dx,dist*.31)):0;
- const ease=1-Math.exp(-dt*(moving?13:8));
- yaw+=(aimYaw-yaw)*ease;pitch+=(aimPitch-pitch)*ease;
- travel+=((moving?1:0)-travel)*ease;
- const aligned=Math.max(0,Math.cos(aimYaw-yaw)*Math.cos(aimPitch-pitch));
- const speed=moving?(.22+.78*aligned)*Math.min(1,travel*travel):1;
- pos.lerp(target,1-Math.exp(-dt*speed*(fly?4.4:5.1)));
- last=w;lastH=h;init=active;
- r.position.set(pos.x,pos.y,0);r.scale.setScalar(pos.z);
- r.rotation.set(pitch*.68,turn+yaw*.82,0,'YXZ');
- robot.update(dt,fly||moving||travel>.38,reduce,travel);
- // Let the eyes lead the body, then settle square to the visitor.
- robot.head.rotation.y=yaw*.18;
- if(travel>.01)robot.head.rotation.x=pitch*.32;
+ function draw(dt,active){
  if(!active)return;
+ const w=innerWidth,h=innerHeight;
+ const size=Math.min(w<530?40:55,h*.115,w*.115);
+ Object.assign(camera,{left:0,right:w,top:h,bottom:0});
+ camera.updateProjectionMatrix();camera.updateMatrixWorld();
+ robot.group.position.set(w-size*1.65-12,h-size*1.42-24,0);
+ robot.group.scale.setScalar(size);
+ robot.update(dt);
  const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,camera);renderer.autoClear=auto
  }
  return {robot,camera,draw}
