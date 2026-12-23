@@ -28,40 +28,14 @@ function halo(p,color,size){
 }
 export class Robot{
  constructor(){
- const root=this.group=new T.Group(),body=this.rig=node(root),head=this.head=node(body,0,.29);
+ const root=this.group=new T.Group(),body=this.rig=node(root),head=this.head=node(body);
  this.baseScale=1;this.t=0;this.end=0;this.ax=this.ay=0;this.lift=0;
- root.name='Meraki';head.name='Helmet';body.name='Body';
- orb(body,shell,0,-.42,0,.37,.445,.31);
- ring(body,trim,-.16,.26,.04);
- orb(body,trim,0,-.43,.297,.085,.085,.018);
- orb(body,mint,0,-.43,.315,.046,.046,.01);
+ root.name='Meraki';head.name='Helmet';body.name='Expression rig';
  round(head,shell,0,0,0,.79,.582,.51,.72);
  round(head,silver,0,-.012,.177,.763,.55,.416,.68);
  round(head,trim,0,-.018,.215,.739,.526,.405,.68);
  round(head,new T.MeshPhysicalMaterial({color:0x03151f,roughness:.17,metalness:.33,clearcoat:1,clearcoatRoughness:.115,envMapIntensity:.43}),0,-.02,.25,.705,.493,.403,.68);
- // The pack sits on the back of the torso and follows its banking motion.
- const pack=node(body,0,-.53,-.395);pack.name="Flight backpack";
- round(pack,trim,0,0,0,.286,.238,.17,.63);
- round(pack,shell,0,0,-.054,.269,.219,.163,.62);
- round(pack,dark,0,-.022,-.207,.218,.14,.031);
- round(pack,silver,0,.048,-.229,.218,.081,.028);
- round(pack,mint,0,-.025,-.258,.052,.032,.01);
- arc(pack,silver,0,.199,-.11,.087,.056,.017);
- this.jets=[];
- for(const side of [-1,1]){
-  const pod=node(pack,side*.285,-.024,-.023);
-  round(pod,silver,0,0,0,.082,.196,.099,.79);
-  ring(pod,trim,-.134,.077,.018);
-  ring(pod,mint,-.165,.065,.014);
-  const plume=node(pod,0,-.18,0);
-  orb(plume,mint,0,-.089,0,.047,.123,.047);
-  const glow=halo(plume,0x43ffda,.48);glow.position.y=-.09;
-  this.jets.push(plume);
- }
  this.parts=[];
- // A flush acoustic grille and polished power indicator.
- for(let i=-2;i<=2;i++)orb(body,dark,.025*i,-.563,.291-.004*Math.abs(i),.006,.009,.007);
- ring(body,silver,-.662,.247,.012);
  for(const side of [-1,1]){
   const seam=ring(head,silver,.526,.071,.013);seam.position.x=.45*side;
   const pad=orb(head,trim,side*.892,-.03,0,.013,.092,.083);
@@ -77,18 +51,14 @@ export class Robot{
  const eye=orb(head,mint,s*.26,.033,.64,.103,.138,.029);
  const happy=arc(head,mint,s*.26,.005,.653,.108,.097,.028);
  const shine=halo(head,0x49ffd8,.46);shine.position.set(s*.26,.04,.665);shine.material.opacity=.19;
- const foot=node(body,s*.185,-.658,.012);foot.name='Boot'+s;
- round(foot,trim,0,-.155,.02,.165,.197,.195,.8);
- orb(foot,silver,0,-.315,.026,.143,.045,.165);
- orb(foot,dark,0,-.34,.026,.112,.031,.13);
- const arm=node(body,s*.72,-.42,.04);arm.name='Floating arm '+s;
- round(arm,shell,0,-.025,0,.131,.218,.139,.87);
- ring(arm,silver,-.12,.114,.012);ring(arm,trim,-.15,.112,.024);ring(arm,mint,-.185,.108,.023);
- const hand=node(arm,0,-.31,0);
+ const hand=node(body,s*1.08,-.31,.1);
+ hand.name=s<0?'Left palm':'Right palm';
+ hand.scale.setScalar(1.34);
+ // The thumb faces the head when an open palm waves.
  orb(hand,trim,0,0,0,.137,.128,.084);
  for(let i=-1;i<=1;i++)orb(hand,trim,i*.087,-.1+.02*Math.abs(i),0,.047,.105-.013*Math.abs(i),.052).rotation.z=i*.23;
- orb(hand,trim,-s*.134,-.004,.025,.057,.093,.055).rotation.z=-s*.62;
- this.parts.push({s,eye,happy,foot,arm,hand});
+ orb(hand,trim,s*.134,-.004,.025,.057,.093,.055).rotation.z=s*.62;
+ this.parts.push({s,eye,happy,hand});
  }
  const path=new T.Shape();path.moveTo(-.135,0);path.quadraticCurveTo(0,-.026,.135,0);path.bezierCurveTo(.117,-.2,-.117,-.2,-.135,0);
  this.mouth=add(head,new T.Mesh(new T.ShapeGeometry(path),mint),0,-.104,.662);
@@ -112,30 +82,27 @@ export class Robot{
  this.ripple.visible=!reduced&&pulse<1;this.ripple.scale.setScalar(1+pulse*.6);this.ripple.material.opacity=1-pulse;
  this.glow.material.opacity=flying?.06:.4+.48*(1-pulse)+(reduced?0:.09*sin(t*3));
  this.lift=lerp(this.lift,+flying);const f=this.lift,b=this.rig;
- b.position.y=.106*(f-1)+(reduced?0:.012*sin(t*3)+f*.045*sin(t*4));
- this.jets.forEach((jet,i)=>{
-  jet.visible=f>.03&&!reduced;
-  jet.scale.y=f*(.4+travel*.93)*(.94+.06*sin(18*t+i));
- });
+ b.position.y=.043*(f-1)+(reduced?0:.012*sin(t*3)+f*.045*sin(t*4));
  const bank=flying&&(!a||a==="balance")&&!reduced?(a==="balance"?.14:.075)*sin(t*2.5):0; b.rotation.z=lerp(b.rotation.z,bank+(wave?.042:0));
  this.head.rotation.z=lerp(this.head.rotation.z,listen?-.245:wave?.13:reduced?0:.038*sin(t*1.7));
  this.head.rotation.y=lerp(this.head.rotation.y,0);
  this.head.rotation.x=lerp(this.head.rotation.x,listen?.08:0);
  this.mouth.scale.y=listen?.29:this.talking?.67+.32*sin(t*19):.91;
- for(const {s,arm,eye,happy,foot,hand} of this.parts){
+ for(const {s,eye,happy,hand} of this.parts){
  happy.visible=a==='happy'||a==='excited'||(rest&&t%9>7.5);
  eye.visible=!happy.visible;eye.scale.y=.138*(1-.94*Math.pow(Math.max(0,cos(t*1.655)),160));
- foot.rotation.x=lerp(foot.rotation.x,-1.48+f*1.83);
- // Mirror the forearms about the centreline. Counter-roll keeps the hands level.
- const up=wave&&s<0||listen&&s>0;
- const spread=up?1.19:wave||listen?.86:.768+f*.072-.22*travel;
- const baseY=-.435+(reduced?0:.019*sin(t*3));
- const angle=up?2.86:wave||listen?1.22:a==='shrug'?1.47:.67+f*.35;
- arm.position.x=lerp(arm.position.x,s*spread);
- arm.position.y=lerp(arm.position.y,up?.061:baseY-s*bank*1.16);
- arm.rotation.z=lerp(arm.rotation.z,s*angle-bank);
- hand.rotation.z=lerp(hand.rotation.z,wave&&up&&!reduced?.58*sin(t*9):0);
- arm.rotation.x=lerp(arm.rotation.x,up?-.14:-.31+travel*1.25);
+ const raised=wave&&s<0||listen&&s>0;
+ const open=wave||listen||a==='shrug'||a==='happy'||a==='excited';
+ const sway=reduced?0:.024*sin(t*3);
+ const height=raised?(listen?-.06:.14):open?-.27:-.39;
+ const angle=raised?2.86:open?1.98:1.08;
+ const flick=raised&&wave&&!reduced?.49*sin(t*9):0;
+ hand.position.x=lerp(hand.position.x,s*(raised?1.21:1.065-.19*travel));
+ hand.position.y=lerp(hand.position.y,height+sway-s*bank-.11*travel);
+ hand.position.z=lerp(hand.position.z,.12-.54*travel);
+ hand.rotation.z=lerp(hand.rotation.z,s*angle-bank+flick);
+ hand.rotation.x=lerp(hand.rotation.x,raised?-.06:-.26+.77*travel);
+ hand.rotation.y=lerp(hand.rotation.y,raised?0:-s*.18);
 
  }
  }

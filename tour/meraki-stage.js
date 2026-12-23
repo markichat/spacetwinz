@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {Robot} from './meraki-aqua.js?v=flight1';
+import {Robot} from './meraki-aqua.js?v=palms1';
 export function stage(renderer){
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,3000),robot=new Robot();
  // Soft window reflections, prefiltered once for the enamel and curved face.
@@ -21,7 +21,7 @@ export function stage(renderer){
  const w=innerWidth,h=innerHeight,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  Object.assign(camera,{left:0,right:w,top:h,bottom:0});camera.updateProjectionMatrix();camera.updateMatrixWorld();
  const r=robot.group,d=robot.dock;
- d.position.set(homeX,h-homeY-1.06*homeSize,-homeSize*.15);d.scale.setScalar(homeSize);
+ d.position.set(homeX,h-homeY-.786*homeSize,-homeSize*.15);d.scale.setScalar(homeSize);
  shadow.position.set(homeX,d.position.y-.142*homeSize,-homeSize*1.4);
  shadow.scale.set(1.14*homeSize,.32*homeSize,1);
  target.set(x,h-y,size);
