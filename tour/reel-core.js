@@ -45,10 +45,10 @@ export async function recordReel({ video, maker, shape = 'vertical', name }) {
   } finally { if (rec.state === 'recording') rec.stop(); maker.exit(); }
   return new Blob(parts, { type: (mime || 'video/webm').split(';')[0] });
 }
-export const fileName = (name, blob, shape = 'vertical') => 'SpaceTwinz-' + String(name).replace(/[^\w]+/g, '-').replace(/^-|-$/g, '') + '-' + shape + '-reel.' + (blob.type.includes('mp4') ? 'mp4' : 'webm');
+export const fileName = (name, blob, shape = 'vertical') => 'SpaceTwinz-' + String(name).replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') + '-' + shape + '-reel.' + (blob.type.includes('mp4') ? 'mp4' : 'webm');
 
 // Branding drawn onto the video: name at the start, SpaceTwinz tag, end card.
-function overlay(g, S, name, t) {
+export function overlay(g, S, name, t) {
   const W = S.w, H = S.h, u = Math.min(W, H) / 720;
   g.save(); g.textBaseline = 'alphabetic';
   // small tag, top left

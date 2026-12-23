@@ -1,5 +1,5 @@
 import {PROPERTY as P} from './property.js';
-import { SHAPES, canRecord, askForTab, tabVideo, recordReel, fileName, wait } from './reel-core.js?v=2';
+import { SHAPES, canRecord, askForTab, tabVideo, recordReel, fileName, wait } from './reel-core.js?v=3';
 
 // Meraki makes a 10-second walkthrough reel of the space for social media.
 // It records this browser tab (the visitor picks "This tab"), hides the buttons, walks forward through
