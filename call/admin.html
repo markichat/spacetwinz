@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0b2e33">
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="icon-192.png">
 <title>SpaceTwinz Control</title>
 <link rel="stylesheet" href="app.css?v=11">
@@ -43,6 +43,30 @@ dialog h2{margin:0 0 12px}
 .reelbar select{min-height:44px;border-radius:14px;border:2px solid #ffffff22;background:#06222e;color:var(--text);padding:0 10px;font:600 14px inherit}
 .acts .reel{background:#f2b33d;color:#06222e}
 @media(max-width:760px){.tiles{grid-template-columns:repeat(2,1fr)}thead{display:none}tr{display:block;background:#ffffff08;border-radius:16px;margin-bottom:10px;padding:6px}td{display:block;border:0;padding:6px 10px}.acts{justify-content:flex-start}}
+
+/* Black & white dashboard theme (the owner app keeps its own colours). */
+:root{--bg:#000;--panel:#111;--teal:#fff;--text:#fff;--muted:#9a9a9a;--gold:#fff}
+body{background:#000}
+header small{color:#bdbdbd}
+.card,.tile,dialog{background:#111;border:1px solid #262626}
+.tile b{color:#fff}
+th{color:#8c8c8c;border-bottom-color:#2a2a2a}td{border-bottom-color:#1f1f1f}
+input,select,.reelbar select{background:#000!important;border:1px solid #3a3a3a!important;color:#fff!important}
+input:focus,select:focus{border-color:#fff!important}
+button,.btn{background:#fff;color:#000}
+.soft{background:#1f1f1f;color:#fff;border:1px solid #333}
+.soft:hover{background:#2a2a2a}
+.acts .reel{background:#000;color:#fff;border:1px solid #fff}
+.decline{background:#fff;color:#000;border:1px solid #fff}
+.pill{background:#1c1c1c;color:#e6e6e6;border:1px solid #333}
+.pill i{background:#777}
+.pill.available{background:#1c1c1c;color:#fff;border-color:#fff}
+.pill.booked{background:#fff;color:#000;border-color:#fff}
+.mono{color:#fff}.none{color:#bdbdbd;font-style:italic}
+.dirty{color:#fff;text-decoration:underline}
+#reelmsg{background:#111;border:1px solid #333}
+footer{color:#6f6f6f}
+td small a{color:#fff!important}
 </style>
 </head>
 <body>
