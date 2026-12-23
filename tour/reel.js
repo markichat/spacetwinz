@@ -1,4 +1,4 @@
-import {PROPERTY as P} from './property.js';
+import {PROPERTY as P, tourLink} from './property.js';
 import { SHAPES, canRecord, askForTab, tabVideo, recordReel, fileName, wait } from './reel-core.js?v=3';
 
 // Meraki makes a 10-second walkthrough reel of the space for social media.
@@ -36,7 +36,7 @@ export class ReelMaker {
     window.addEventListener('meraki:reel', () => this.open());
   }
   name() { return document.getElementById('space-sticker')?.textContent?.trim() || P.propertyName || 'This space'; }
-  link() { return location.origin + location.pathname + '?m=' + encodeURIComponent(P.tourId || ''); }
+  link() { return tourLink(); }
   supported() { return canRecord(); }
   // Reel mode: hide the buttons and keep Meraki inside the recorded frame.
   enter(frame) { window.reelFrame = frame; window.reelMode = true; document.body.classList.add('reel-mode'); this.oldTitle = document.title; document.title = '● Recording reel…'; }
@@ -130,7 +130,7 @@ export class ReelMaker {
   result(blob, shape) {
     const mp4 = blob.type.includes('mp4'), file = fileName(this.name(), blob, shape);
     if (this.url) URL.revokeObjectURL(this.url); this.url = URL.createObjectURL(blob);
-    const caption = `Walk through ${this.name()} in 3D 👇 Look around every room, then call, text or book from inside the tour.\n${this.link()}\n#SpaceTwinz #VirtualTour #Uganda`;
+    const caption = `Walk through ${this.name()} in 3D 👇 Look around every room, then call or book from inside the tour.\n${this.link()}\n#SpaceTwinz #VirtualTour #Uganda`;
     this.card(`<button class="x" aria-label="Close">×</button><h2>Your reel is ready 🎬</h2>
 <video src="${this.url}" controls autoplay muted loop playsinline></video>
 <div class="row"><a class="soft" href="${this.url}" download="${file}">⬇ Download</a>${navigator.canShare ? '<button class="soft share" type="button">Share…</button>' : ''}<button class="soft again" type="button">Record again</button></div>

@@ -76,7 +76,7 @@ export class ContactThought {
     // Which owner to dial: ?call=… in the link, else the dashboard's published list, else property.js.
     const fromLink=String(new URLSearchParams(location.search).get('call')||'').replace(/\D/g,'');
     if(fromLink)this.setOwner(fromLink);
-    else fetch('https://markichat.github.io/spacetwinz/call/spaces.json?t='+Math.floor(Date.now()/60000),{cache:'no-store'})
+    else fetch((/(^|\.)spacetwinz\.com$/.test(location.hostname)?'/spaces.json':'https://markichat.github.io/spacetwinz/call/spaces.json')+'?t='+Math.floor(Date.now()/60000),{cache:'no-store'})
       .then(r=>r.json()).then(d=>{const m=(d.spaces||[]).find(x=>x.tourId===P.tourId);this.setOwner(m?m.number:P.ownerCallNumber);
         if(m?.name&&P.propertyName==='Virtual tour'){const st=document.getElementById('space-sticker');if(st)st.textContent=m.name;document.title=m.name+' · Meraki';const t=document.getElementById('startTitle');if(t)t.textContent=m.name;this.video.space=m.name;this.chat.space=m.name}})
       .catch(()=>this.setOwner(P.ownerCallNumber));

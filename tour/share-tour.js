@@ -1,4 +1,4 @@
-import {PROPERTY as P} from './property.js';
+import {PROPERTY as P, tourLink} from './property.js';
 
 // Our own Share button, placed exactly over Matterport's share button (bottom right),
 // so visitors share the SpaceTwinz tour (Meraki, calls, texts, booking) instead of the plain Matterport link.
@@ -35,10 +35,10 @@ export function addShareButton() {
 
   const name = () => document.getElementById('space-sticker')?.textContent?.trim() || P.propertyName || 'this space';
   // The shared link opens this same tour with Meraki, calls, texts and booking.
-  const link = () => location.origin + location.pathname + '?m=' + encodeURIComponent(P.tourId || new URLSearchParams(location.search).get('m') || '');
+  const link = () => tourLink();
 
   function draw() {
-    const url = link(), title = name() + ' · 3D virtual tour', text = 'Walk through ' + name() + ' in 3D. You can call, text or book from inside the tour:';
+    const url = link(), title = name() + ' · 3D virtual tour', text = 'Walk through ' + name() + ' in 3D. You can call or book from inside the tour:';
     const e = encodeURIComponent;
     menu.innerHTML = `<button type="button" class="x" aria-label="Close">×</button><h3>Share this tour</h3><p>${name().replace(/[<>&]/g, '')}</p>
 <div class="sh-grid">

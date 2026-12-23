@@ -99,7 +99,17 @@ const stops=[
 ];
 
 const params=new URLSearchParams(location.search);
-const id=params.get('m')||matwale.tourId;
+// Tours with a short address on tours.spacetwinz.com (e.g. tours.spacetwinz.com/matwale/).
+const catalog=[{"tourId": "Qvn1JgRygFw", "name": "Matwale Airbnb", "number": "0771405271", "slug": "matwale"}, {"tourId": "AXGWGTXQXgP", "name": "Uganda Martyrs University", "number": "", "slug": "umu"}, {"tourId": "ynEeWje4BpL", "name": "Sierra Café · Reception & Hall", "number": "0771405271", "slug": "sierra-reception"}, {"tourId": "zd9mKnrW6T7", "name": "Sierra Café · Double Room", "number": "", "slug": "sierra-double"}];
+const ourDomain=/(^|\.)spacetwinz\.com$/.test(location.hostname);
+const selected=ourDomain?catalog.find(t=>location.pathname.split('/')[1]===t.slug):null;
+const id=params.get('m')||selected?.tourId||matwale.tourId;
+const listing=catalog.find(t=>t.tourId===id);
+// The link to share for this tour: the short address on our domain, otherwise this page with ?m=.
+export function tourLink(){
+ if(ourDomain)return location.origin+(listing?'/'+listing.slug+'/':'/?m='+encodeURIComponent(id));
+ return location.origin+location.pathname.replace(/[^/]*$/,'')+'?m='+encodeURIComponent(id);
+}
 if(!/^[a-zA-Z0-9_-]{5,64}$/.test(id)){
  document.getElementById('startTitle').textContent='Invalid Matterport model ID';
  throw Error('Invalid model ID');
@@ -111,7 +121,7 @@ try{notes=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{}
 const isHome=id===matwale.tourId;
 export const PROPERTY={
  sdkKey:matwale.sdkKey,voicePreference:matwale.voicePreference,tourId:id,
- faq:isHome&&notes.contact===undefined?matwale.faq:[],propertyName:notes.name||(isHome?matwale.propertyName:'Virtual tour'),
+ faq:isHome&&notes.contact===undefined?matwale.faq:[],propertyName:notes.name||listing?.name||(isHome?matwale.propertyName:'Virtual tour'),
  overview:notes.overview||(isHome?'Matwale Airbnb has a lounge, dining area and kitchen. The hallway gives you a view into the bathroom and bedroom.':''),
  contact:notes.contact??(isHome?'+256731518731':''),
  customContact:notes.contact!==undefined||!isHome,

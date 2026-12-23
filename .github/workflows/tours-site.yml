@@ -1,0 +1,22 @@
+name: Deploy tours.spacetwinz.com
+on:
+  push:
+    branches: [main]
+    paths: ['tour/**', 'call/spaces.json', 'scripts/build-tours-site.mjs', '.github/workflows/tours-site.yml']
+  workflow_dispatch:
+concurrency: tours-site
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node scripts/build-tours-site.mjs
+      - name: Upload to Cloudflare Pages (spacetwinz-tours)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 3aea4108abe48d4fa7a4c4eb31d93885
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::warning::Add the CLOUDFLARE_API_TOKEN secret to deploy tours.spacetwinz.com"; exit 0; fi
+          npx --yes wrangler@3 pages deploy dist --project-name=spacetwinz-tours --branch=main --commit-dirty=true
