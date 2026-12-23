@@ -95,6 +95,7 @@ export function startGuide(sdk,nav,contact){
    let q=raw.toLowerCase().trim();if(!q)return;
    stop();fold(false);input.value='';if(!stops.length)return say('The walking points are still loading. Please try again.');
    if(/^(stop|pause|quiet)\b/.test(q)){$('p').textContent='Tour paused.';return}
+   if(/\b(reel|record|video|clip)\b/.test(q)){$('p').textContent='Let\'s make a reel of this space.';window.dispatchEvent(new Event('meraki:reel'));return}
    if(/guide me to/.test(q))q=q.replace("guide me to","take me to");
    if(/guide me|show me around|whole|full tour|all rooms|start tour|tour the|walk me through/.test(q))return full();
    if(/next|forward/.test(q))return go((index+1)%stops.length);

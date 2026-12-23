@@ -20,7 +20,7 @@ body #meraki:not(.small){bottom:calc(max(14px,env(safe-area-inset-bottom)) + 52p
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="local.css"><link rel="stylesheet" href="kio-interaction.css"><link rel="stylesheet" href="contact-thought.css?v=12">
+<link rel="stylesheet" href="local.css?v=2"><link rel="stylesheet" href="kio-interaction.css"><link rel="stylesheet" href="contact-thought.css?v=12">
 </head>
 <body>
 <iframe id="showcase" allow="xr-spatial-tracking; fullscreen" allowfullscreen></iframe>
@@ -46,7 +46,8 @@ import { addShareButton } from './share-tour.js?v=1';
 
 import { TourNavigation } from './navigation.js';
 import { playAerial } from './navigation.js';
-import {startGuide} from './ideas.js';let navigation = null;
+import {startGuide} from './ideas.js?v=2';
+import { ReelMaker } from './reel.js?v=1';let navigation = null;
 
 import { PROPERTY as P } from './property.js';
 
@@ -163,14 +164,16 @@ function tick(){
  const point=puck&&new THREE.Vector3(puck.x,puck.y+.85,puck.z).project(camera);
  const ahead=point&&navigation.current?.sid!==window.merakiLead.sid&&Math.abs(point.x)<.76&&Math.abs(point.y)<.7&&Math.abs(point.z)<1;
  const size=Math.min(innerWidth<530?40:55,innerHeight*.115,innerWidth*.115);
- const homeX=innerWidth-size*1.65-12,homeY=size*1.42+24;
+ // While recording a reel, Meraki stays inside the recorded frame.
+ const fr=window.reelFrame,fx=fr?fr.x:0,fw=fr?fr.w:innerWidth,fy=fr?fr.y:0;
+ const homeX=fx+fw-size*1.65-12,homeY=fy+size*1.42+24;
  if(contactThought.open||moving||ahead||reduced)welcome=0;
  const greetFlight=welcome>0&&welcome<2.32;
  welcome=Math.max(0,welcome-dt);
  const fly=inside&&!reduced&&!contactThought.open&&(!!ahead||airborne>0||greetFlight);
- const x=fly?(ahead?(point.x+1)*innerWidth/2:innerWidth*(greetFlight?.55:.72)):homeX;
+ const x=fly?(ahead?(point.x+1)*innerWidth/2:fx+fw*(greetFlight?.55:.72)):homeX;
  const y=fly?(ahead?(1-point.y)*innerHeight/2:innerHeight*(greetFlight?.43:.45)):homeY;
- navigation?.update(started&&inside,clock.elapsedTime);
+ navigation?.update(started&&inside&&!window.reelMode,clock.elapsedTime);
  renderer.render(scene,camera);
  robot.talking=!!window.speechSynthesis?.speaking;
  hud.draw(dt,{x,y,size:fly?size*.83:size,fly,active:started});
@@ -190,6 +193,10 @@ tick();
    $('start').remove();
    if(P.location)await playAerial({...P.location,name:P.propertyName});
    document.body.classList.add('started');greet();guide=startGuide(sdk,navigation,contactThought);labelMeraki();
+   // Meraki can record a 10-second walkthrough reel for social media.
+   const reel=window.merakiReel=new ReelMaker(sdk,navigation,robot);
+   const rb=document.createElement('button');rb.type='button';rb.id='reel-btn';rb.textContent='🎬 Make a reel';rb.title='Record a 10-second walkthrough video';rb.onclick=()=>reel.open();
+   const route=document.querySelector('#meraki .route');if(route){const row=document.createElement('div');row.className='route reel-row';row.append(rb);route.after(row)}
    // Wide view: start fully zoomed out (Matterport's widest is 0.7) and return to it after every move.
    const WIDE=0.7,widen=async(n=8)=>{for(let i=0;i<n;i++){try{await sdk.Camera.zoomTo(WIDE);return}catch{await new Promise(r=>setTimeout(r,500))}}};
    widen();try{sdk.Sweep.current.subscribe(sw=>{if(sw?.sid)setTimeout(()=>widen(4),350)})}catch{}

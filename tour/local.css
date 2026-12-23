@@ -68,3 +68,4 @@
 
 /* Basic mode (no Matterport SDK on this domain yet): hide controls that need the SDK */
 body.basic-mode #footsteps,body.basic-mode #walk-blur{display:none!important}
+#meraki .reel-row{margin-top:6px}#meraki #reel-btn{flex:1;background:linear-gradient(135deg,#fde7c8,#f6d2a4);color:#7a3e05}
