@@ -58,7 +58,7 @@ ${(r.amenities || []).length ? `<div class="am">${r.amenities.map(a => `<span>${
 <div class="acts">${r.sweep ? `<button type="button" class="see" data-see="${i}">👁 See it</button>` : ''}<button type="button" class="bk" data-bk="${i}">📅 Book</button></div></div>`).join('');
   document.body.append(btn, panel);
   // Sit below the Location button when there is one.
-  const place = () => { const loc = document.getElementById('tour-location'); const top = loc && !loc.hidden ? 174 : 124, m = matchMedia('(max-width:620px)').matches ? -12 : 0; btn.style.top = panel.style.top = (top + m) + 'px'; };
+  const place = () => { const loc = document.getElementById('tour-location'); const top = loc && !loc.hidden ? 174 : 124, m = matchMedia('(max-width:620px)').matches ? -12 : 0; btn.style.top = (top + m) + 'px'; panel.style.top = (top + m + 50) + 'px'; panel.style.maxHeight = `calc(100vh - ${top + m + 70}px)`; };
   place(); setTimeout(place, 1500); setTimeout(place, 5000);
   const open = v => { panel.hidden = !v; btn.setAttribute('aria-expanded', String(v)); if (v) panel.querySelector('button')?.focus(); };
   btn.onclick = () => open(panel.hidden);

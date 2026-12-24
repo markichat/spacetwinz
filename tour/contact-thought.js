@@ -1,5 +1,5 @@
 import {PROPERTY as P} from './property.js';
-import {money} from './rooms.js?v=1';
+import {money} from './rooms.js?v=2';
 import * as THREE from 'three';
 
 // Contact details already supplied in this tour's property settings.
