@@ -1,0 +1,403 @@
+{
+ "name": "Sample house",
+ "eye": 1.5,
+ "sweeps": [
+  {
+   "id": 0,
+   "room": "Living room",
+   "pano": "pano0.jpg",
+   "pos": [
+    5.0,
+    1.5,
+    -3.9
+   ],
+   "rot": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": 1,
+   "room": "Living room",
+   "pano": "pano1.jpg",
+   "pos": [
+    4.0,
+    1.5,
+    -2.2
+   ],
+   "rot": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": 2,
+   "room": "Living room",
+   "pano": "pano2.jpg",
+   "pos": [
+    1.0,
+    1.5,
+    -1.0
+   ],
+   "rot": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": 3,
+   "room": "Kitchen and dining",
+   "pano": "pano3.jpg",
+   "pos": [
+    6.55,
+    1.5,
+    -3.0
+   ],
+   "rot": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": 4,
+   "room": "Kitchen and dining",
+   "pano": "pano4.jpg",
+   "pos": [
+    8.6,
+    1.5,
+    -3.55
+   ],
+   "rot": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": 5,
+   "room": "Kitchen and dining",
+   "pano": "pano5.jpg",
+   "pos": [
+    9.3,
+    1.5,
+    -1.9
+   ],
+   "rot": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": 6,
+   "room": "Hall",
+   "pano": "pano6.jpg",
+   "pos": [
+    4.8,
+    1.5,
+    -5.86
+   ],
+   "rot": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": 7,
+   "room": "Hall",
+   "pano": "pano7.jpg",
+   "pos": [
+    1.4,
+    1.5,
+    -5.86
+   ],
+   "rot": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": 8,
+   "room": "Hall",
+   "pano": "pano8.jpg",
+   "pos": [
+    7.8,
+    1.5,
+    -5.86
+   ],
+   "rot": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": 9,
+   "room": "Bedroom",
+   "pano": "pano9.jpg",
+   "pos": [
+    3.6,
+    1.5,
+    -7.5
+   ],
+   "rot": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": 10,
+   "room": "Bedroom",
+   "pano": "pano10.jpg",
+   "pos": [
+    3.0,
+    1.5,
+    -9.4
+   ],
+   "rot": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": 11,
+   "room": "Bathroom",
+   "pano": "pano11.jpg",
+   "pos": [
+    5.7,
+    1.5,
+    -7.7
+   ],
+   "rot": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": 12,
+   "room": "Study",
+   "pano": "pano12.jpg",
+   "pos": [
+    7.9,
+    1.5,
+    -7.5
+   ],
+   "rot": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": 13,
+   "room": "Study",
+   "pano": "pano13.jpg",
+   "pos": [
+    9.2,
+    1.5,
+    -8.5
+   ],
+   "rot": [
+    0,
+    0,
+    0,
+    1
+   ]
+  }
+ ],
+ "rooms": [
+  {
+   "name": "Living room",
+   "min": [
+    0,
+    0,
+    -5
+   ],
+   "max": [
+    6,
+    2.75,
+    0
+   ]
+  },
+  {
+   "name": "Kitchen and dining",
+   "min": [
+    6.16,
+    0,
+    -5
+   ],
+   "max": [
+    10.4,
+    2.75,
+    0
+   ]
+  },
+  {
+   "name": "Hall",
+   "min": [
+    0,
+    0,
+    -6.56
+   ],
+   "max": [
+    10.4,
+    2.75,
+    -5.16
+   ]
+  },
+  {
+   "name": "Bedroom",
+   "min": [
+    0,
+    0,
+    -10.7
+   ],
+   "max": [
+    4.6,
+    2.75,
+    -6.72
+   ]
+  },
+  {
+   "name": "Bathroom",
+   "min": [
+    4.76,
+    0,
+    -10.7
+   ],
+   "max": [
+    6.8,
+    2.75,
+    -6.72
+   ]
+  },
+  {
+   "name": "Study",
+   "min": [
+    6.96,
+    0,
+    -10.7
+   ],
+   "max": [
+    10.4,
+    2.75,
+    -6.72
+   ]
+  }
+ ],
+ "start": {
+  "sweep": 0,
+  "yaw": -118
+ },
+ "tour": [
+  {
+   "sweep": 1,
+   "yaw": -75
+  },
+  {
+   "sweep": 2,
+   "yaw": 70
+  },
+  {
+   "sweep": 3,
+   "yaw": 95
+  },
+  {
+   "sweep": 5,
+   "yaw": -60
+  },
+  {
+   "sweep": 7,
+   "yaw": 90
+  },
+  {
+   "sweep": 9,
+   "yaw": -65
+  },
+  {
+   "sweep": 10,
+   "yaw": -140
+  },
+  {
+   "sweep": 11,
+   "yaw": 10
+  },
+  {
+   "sweep": 12,
+   "yaw": 40
+  },
+  {
+   "sweep": 13,
+   "yaw": -40
+  }
+ ],
+ "tags": [
+  {
+   "title": "Three-seat sofa",
+   "text": "2.98 m wide. A tag can hold a product name, a price, a photo or a link.",
+   "pos": [
+    2.1,
+    0.98,
+    -4.72
+   ]
+  },
+  {
+   "title": "Dining table",
+   "text": "Seats four. 1.90 m by 0.95 m.",
+   "pos": [
+    7.8,
+    1.0,
+    -1.52
+   ]
+  },
+  {
+   "title": "Front door",
+   "text": "Main entrance into the hall.",
+   "pos": [
+    0.12,
+    1.35,
+    -5.86
+   ]
+  },
+  {
+   "title": "Double bed",
+   "text": "Looks onto the garden through a 2.4 m window.",
+   "pos": [
+    1.4,
+    0.78,
+    -8.7
+   ]
+  },
+  {
+   "title": "Built-in bookshelf",
+   "text": "2.4 m long, five shelves.",
+   "pos": [
+    10.05,
+    1.5,
+    -8.2
+   ]
+  }
+ ]
+}

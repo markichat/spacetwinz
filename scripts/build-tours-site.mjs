@@ -21,7 +21,7 @@ const catalog = JSON.parse(fs.readFileSync('tour/property.js', 'utf8').match(/co
 const listed = JSON.parse(fs.readFileSync('call/spaces.json', 'utf8')).spaces || [];
 const pages = new Map();
 for (const t of [...catalog, ...listed]) if (t.slug && t.tourId) pages.set(t.slug, t);
-const reserved = new Set(['call', 'bots', 'tour', 'spaces']);
+const reserved = new Set(['call', 'bots', 'tour', 'spaces', 'sample-house']);
 for (const [slug, t] of pages) {
   if (!/^[a-z0-9-]{2,40}$/.test(slug) || reserved.has(slug) || !/^[A-Za-z0-9]{6,20}$/.test(t.tourId)) { console.warn('Skipping bad short address', slug); continue; }
   const j = v => JSON.stringify(v).replace(/</g, '\\u003c');
