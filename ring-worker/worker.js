@@ -180,14 +180,15 @@ export default {
         if (bk) {
           const to = goodDate(bk.to) > from ? goodDate(bk.to) : '';
           const guests = Math.max(0, Math.min(999, parseInt(bk.guests) || 0));
-          t.booking = { from, to, guests, state: 'pending', at: Date.now() };
-          msg.booking = { from, to, guests };
+          const room = clip(bk.room, 60);
+          t.booking = { from, to, guests, room, state: 'pending', at: Date.now() };
+          msg.booking = { from, to, guests, room };
         }
         t.msgs.push(msg); t.unread = (t.unread || 0) + 1;
         await saveThread(env, number, t);
         const who = t.name || 'A visitor';
         const title = bk ? '📅 Booking request from ' + who : '💬 ' + who + (t.space ? ' · ' + t.space : '');
-        const body = bk ? (from + (t.booking.to ? ' → ' + t.booking.to : '') + (t.booking.guests ? ' · ' + t.booking.guests + ' guests' : '') + (text ? ' · ' + text : '')).slice(0, 180) : text.slice(0, 180);
+        const body = bk ? ((t.booking.room ? t.booking.room + ' · ' : '') + from + (t.booking.to ? ' → ' + t.booking.to : '') + (t.booking.guests ? ' · ' + t.booking.guests + ' guests' : '') + (text ? ' · ' + text : '')).slice(0, 180) : text.slice(0, 180);
         const sent = await alertOwner(env, number, { type: 'msg', title, body, convo, at: String(Date.now()) });
         return json(origin, 200, { ok: true, alerted: sent, thread: forVisitor(t) });
       }

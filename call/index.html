@@ -375,13 +375,13 @@ function drawThread() {
   const pl = phoneLink(t.contact); $('tcontact').hidden = !pl; if (pl) { $('tcall').href = pl.tel; $('twa').href = pl.wa; }
   const b = t.booking; $('tbook').hidden = !b;
   if (b) {
-    $('tbookwhen').textContent = niceDate(b.from) + (b.to ? ' → ' + niceDate(b.to) : '') + (b.guests ? ' · ' + b.guests + ' guest' + (b.guests > 1 ? 's' : '') : '');
+    $('tbookwhen').textContent = (b.room ? b.room + ' · ' : '') + niceDate(b.from) + (b.to ? ' → ' + niceDate(b.to) : '') + (b.guests ? ' · ' + b.guests + ' guest' + (b.guests > 1 ? 's' : '') : '');
     $('tbookstate').textContent = b.state === 'accepted' ? '✓ You accepted this booking' : b.state === 'declined' ? '✕ You declined this booking' : 'Waiting for your answer';
     $('tbookstate').className = 'bstate ' + b.state; $('tbookact').hidden = b.state !== 'pending';
     $('tmarktext').textContent = 'Show my tour as Booked' + (b.to ? ' until ' + niceDate(b.to) : b.from ? ' from ' + niceDate(b.from) : '');
   }
   const box = $('tmsgs'), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-  box.innerHTML = t.msgs.map(m => `<div class="m ${m.from === 'owner' ? 'me' : 'them'}${m.system ? ' sys' : ''}">${m.booking ? '<b>📅 Booking request</b><br>' + esc(niceDate(m.booking.from)) + (m.booking.to ? ' → ' + esc(niceDate(m.booking.to)) : '') + (m.booking.guests ? ' · ' + m.booking.guests + ' guests' : '') + (m.text ? '<br>' : '') : ''}${esc(m.text)}<small>${new Date(m.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></div>`).join('');
+  box.innerHTML = t.msgs.map(m => `<div class="m ${m.from === 'owner' ? 'me' : 'them'}${m.system ? ' sys' : ''}">${m.booking ? '<b>📅 Booking request</b><br>' + (m.booking.room ? esc(m.booking.room) + ' · ' : '') + esc(niceDate(m.booking.from)) + (m.booking.to ? ' → ' + esc(niceDate(m.booking.to)) : '') + (m.booking.guests ? ' · ' + m.booking.guests + ' guests' : '') + (m.text ? '<br>' : '') : ''}${esc(m.text)}<small>${new Date(m.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></div>`).join('');
   if (atEnd || !drawThread.done) box.scrollTop = box.scrollHeight; drawThread.done = true;
 }
 async function openThread(c) {

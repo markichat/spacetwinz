@@ -1,4 +1,5 @@
 import {PROPERTY as P} from './property.js';
+import {money} from './rooms.js?v=1';
 import * as THREE from 'three';
 
 // Contact details already supplied in this tour's property settings.
@@ -328,17 +329,19 @@ const mem={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k
 const niceDate=d=>{const x=new Date(d+'T00:00:00');return isNaN(x)?d:x.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})};
 class TourChat{
   constructor({space=''}={}){
-    this.space=space;this.number='';this.thread=null;this.mode='text';this.onUnread=()=>{};
+    this.space=space;this.number='';this.thread=null;this.mode='text';this.onUnread=()=>{};this.rooms=[];this.whatsapp='';this.pick='';
     const me=JSON.parse(mem.get('st-chat-me')||'{}');
     this.el=document.createElement('section');this.el.id='tour-chat';this.el.hidden=true;this.el.setAttribute('role','dialog');this.el.setAttribute('aria-label','Message the owner');
     this.el.innerHTML=`<header><div><b class="tc-title">Message the owner</b><small class="tc-sub"></small></div><button type="button" class="tc-close" aria-label="Close">×</button></header>
 <div class="tc-log" aria-live="polite"></div>
 <form class="tc-book" hidden>
  <p class="tc-avail" hidden></p>
+ <label class="tc-roomsel" hidden>Room<select name="room"></select></label>
  <div class="tc-two"><label>From<input type="date" name="from" required></label><label>Until <i>(optional)</i><input type="date" name="to"></label></div>
  <div class="tc-two"><label>Guests<input type="number" name="guests" min="1" max="999" inputmode="numeric" placeholder="2"></label><label>Your name<input name="name" maxlength="40" autocomplete="name" required></label></div>
  <label>Phone or WhatsApp<input name="contact" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="e.g. 0772 000 000" required></label>
  <label>Anything the owner should know <i>(optional)</i><textarea name="note" maxlength="600" rows="2"></textarea></label>
+ <p class="tc-est" hidden></p>
  <button type="submit" class="tc-primary">Send booking request</button>
  <p class="tc-fine">The owner confirms or declines in their SpaceTwinz app. Nothing is paid here.</p>
 </form>
@@ -346,7 +349,8 @@ class TourChat{
  <div class="tc-me" hidden><input name="name" maxlength="40" autocomplete="name" placeholder="Your name"><input name="contact" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="Phone (optional)"></div>
  <div class="tc-row"><textarea name="text" rows="1" maxlength="1000" placeholder="Write a message…" aria-label="Message" required></textarea><button type="submit" class="tc-go" aria-label="Send">➤</button></div>
 </form>
-<p class="tc-err" role="alert" hidden></p>`;
+<p class="tc-err" role="alert" hidden></p>
+<a class="tc-wa" hidden target="_blank" rel="noopener">Also send it on WhatsApp ↗</a>`;
     document.body.append(this.el);
     const q=c=>this.el.querySelector(c);this.q=q;
     this.log=q('.tc-log');this.book=q('.tc-book');this.send=q('.tc-send');
@@ -357,9 +361,11 @@ class TourChat{
     ta.addEventListener('input',()=>{ta.style.height='auto';ta.style.height=Math.min(110,ta.scrollHeight)+'px'});
     ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();this.send.requestSubmit()}});
     this.send.onsubmit=e=>{e.preventDefault();const t=ta.value.trim();if(!t)return;this.post({text:t,name:this.send.name.value,contact:this.send.contact.value}).then(ok=>{if(ok){ta.value='';ta.style.height='auto'}})};
+    for(const n of ['from','to','room'])this.book[n].addEventListener('change',()=>this.estimate());
     this.book.onsubmit=e=>{e.preventDefault();const f=this.book;
       if(f.to.value&&f.to.value<=f.from.value)return this.error('“Until” must be after the “From” date');
-      this.post({text:f.note.value.trim(),name:f.name.value,contact:f.contact.value,booking:{from:f.from.value,to:f.to.value,guests:f.guests.value}}).then(ok=>{if(ok){f.note.value='';this.show('text')}})};
+      const booking={from:f.from.value,to:f.to.value,guests:f.guests.value,room:this.rooms.length?f.room.value:''};
+      this.post({text:f.note.value.trim(),name:f.name.value,contact:f.contact.value,booking}).then(ok=>{if(ok){f.note.value='';this.show('text');this.handoff(booking,f.name.value)}})};
     this.toast=document.createElement('button');this.toast.type='button';this.toast.id='tc-toast';this.toast.hidden=true;this.toast.onclick=()=>this.open('text');document.body.append(this.toast);
   }
   key(){return 'st-chat-'+this.number}
@@ -368,8 +374,8 @@ class TourChat{
     this.convo=mem.get(this.key())||'';if(this.convo)this.poll(true);
   }
   set space(v){this._space=v;if(this.q)this.q('.tc-sub').textContent=v||''}get space(){return this._space}
-  open(mode='text'){
-    if(!this.number)return;this.el.hidden=false;this.toast.hidden=true;this.onUnread(false);this.q('.tc-sub').textContent=this.space||'';
+  open(mode='text',opts={}){
+    if(!this.number)return;this.pick=opts.room||'';this.q('.tc-wa').hidden=true;this.el.hidden=false;this.toast.hidden=true;this.onUnread(false);this.q('.tc-sub').textContent=this.space||'';
     this.show(mode==='book'&&!(this.thread?.booking?.state==='pending')?'book':'text');
     if(mode==='book'&&this.thread?.booking?.state==='pending')this.error('Your booking request is waiting for the owner. You can add a message below.',true);
     this.poll(true);
@@ -377,12 +383,16 @@ class TourChat{
   close(){this.el.hidden=true;this.error('');this.schedule()}
   show(mode){
     this.mode=mode;const book=mode==='book';
-    this.q('.tc-title').textContent=book?'Book this space':'Message the owner';
+    this.q('.tc-title').textContent=book?(this.rooms.length?'Book a room':'Book this space'):'Message the owner';
     this.book.hidden=!book;this.send.hidden=book;this.log.hidden=book&&!this.thread?.msgs?.length;this.error('');
     const f=this.book;
     if(book){
       const today=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);f.from.min=today;f.to.min=today;
       const st=this.availability?.state,av=this.q('.tc-avail');
+      const sel=f.room,rs=this.rooms;this.q('.tc-roomsel').hidden=!rs.length;
+      if(rs.length){sel.innerHTML=rs.map(r=>`<option value="${esc(r.name)}">${esc(r.name)}${r.price?' · '+esc(money(r.price,r.currency))+' / night':''}</option>`).join('')+'<option value="">Any room / not sure</option>';
+        sel.value=rs.some(r=>r.name===this.pick)?this.pick:(rs.length===1?rs[0].name:'')}
+      this.estimate();
       av.hidden=st?.status!=='booked';if(st?.status==='booked')av.textContent='Currently booked'+(st.until?' until '+niceDate(st.until)+'. Pick dates after that, or ask the owner.':'. Ask the owner for free dates.');
       setTimeout(()=>(f.from.value?f.name.value?f.contact:f.name:f.from).focus(),50);
     }else{
@@ -390,6 +400,20 @@ class TourChat{
       setTimeout(()=>this.send.text.focus(),50);
     }
     this.render();
+  }
+  // Price estimate for the picked room and dates.
+  estimate(){
+    const f=this.book,e=this.q('.tc-est'),r=this.rooms.find(x=>x.name===f.room.value);
+    const n=f.from.value&&f.to.value>f.from.value?Math.round((new Date(f.to.value)-new Date(f.from.value))/864e5):0;
+    e.hidden=!(r&&r.price);if(e.hidden)return;
+    e.textContent=n?`${n} night${n>1?'s':''} × ${money(r.price,r.currency)} = about ${money(r.price*n,r.currency)}`:`${money(r.price,r.currency)} per night. Pick your dates to see the total.`;
+  }
+  // After a booking request: offer to send the same request on WhatsApp too.
+  handoff(b,name){
+    const n=this.whatsapp||(/^0\d{9}$/.test(this.number)?'256'+this.number.slice(1):/^256\d{9}$/.test(this.number)?this.number:'');
+    const a=this.q('.tc-wa');if(!n){a.hidden=true;return}
+    const t=`Hello, I'm ${name||'a guest'}. I saw ${this.space||'your place'} on SpaceTwinz and sent a booking request:${b.room?'\nRoom: '+b.room:''}\nDates: ${niceDate(b.from)}${b.to?' to '+niceDate(b.to):''}${b.guests?'\nGuests: '+b.guests:''}`;
+    a.href='https://wa.me/'+n+'?text='+encodeURIComponent(t);a.hidden=false;
   }
   error(t,info){const e=this.q('.tc-err');e.hidden=!t;e.textContent=t||'';e.classList.toggle('info',!!info)}
   async post(body){
@@ -429,7 +453,7 @@ class TourChat{
       const time=new Date(m.at).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
       let card='';
       if(m.booking){const b=m.booking,state=bk&&bk.from===b.from?bk.state:'pending';
-        card=`<div class="tc-card ${state}"><b>📅 Booking request</b><span>${esc(niceDate(b.from))}${b.to?' → '+esc(niceDate(b.to)):''}${b.guests?' · '+b.guests+' guest'+(b.guests>1?'s':''):''}</span><em>${state==='accepted'?'✓ Confirmed by the owner':state==='declined'?'✕ Not available':'Waiting for the owner…'}</em></div>`}
+        card=`<div class="tc-card ${state}"><b>📅 Booking request</b><span>${b.room?esc(b.room)+' · ':''}${esc(niceDate(b.from))}${b.to?' → '+esc(niceDate(b.to)):''}${b.guests?' · '+b.guests+' guest'+(b.guests>1?'s':''):''}</span><em>${state==='accepted'?'✓ Confirmed by the owner':state==='declined'?'✕ Not available':'Waiting for the owner…'}</em></div>`}
       return `<div class="tc-msg ${m.from==='owner'?'them':'me'}${m.system?' sys':''}">${card}${m.text?'<p>'+esc(m.text)+'</p>':''}<small>${m.from==='owner'?'Owner · ':''}${time}</small></div>`;
     }).join('')+(this.thread.seen&&msgs[msgs.length-1].from==='visitor'?'<small class="tc-seen">Seen by the owner</small>':'');
     if(scroll)this.log.scrollTop=this.log.scrollHeight;

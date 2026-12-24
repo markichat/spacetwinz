@@ -31,6 +31,15 @@ td small{display:block;color:var(--muted);font-size:12px}
 .none{color:#ffcf7a}
 dialog{border:0;border-radius:22px;background:var(--panel);color:var(--text);width:min(460px,calc(100vw - 32px));padding:22px}
 dialog::backdrop{background:#000a}
+#f-rooms .room{border:1px solid var(--line,#3334);border-radius:14px;padding:10px;margin:0 0 8px;display:grid;gap:7px}
+#f-rooms .rtop{display:flex;gap:6px}#f-rooms .rtop input{flex:1}
+#f-rooms .rgrid{display:grid;grid-template-columns:1.4fr .8fr .8fr;gap:6px}
+#f-rooms input,#f-rooms select{min-height:42px;font-size:15px;min-width:0;width:100%;box-sizing:border-box}
+#f-rooms .rx{width:42px;flex:none;border-radius:12px}
+#pick{width:min(1100px,96vw);height:min(860px,92vh);padding:0;overflow:hidden}
+#pick[open]{display:flex;flex-direction:column}
+#pick .ph{padding:12px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}#pick .ph p{margin:0;flex:1 1 260px}
+#pick .ph .row{margin:0}#pick iframe{flex:1;border:0;width:100%;background:#000}
 dialog h2{margin:0 0 12px}
 .field{margin-bottom:12px}
 .note{font-size:13px;color:var(--muted)}
@@ -183,10 +192,17 @@ dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:
     <div class="field"><label for="f-slug">Short address: tours.spacetwinz.com/<b id="f-slugshow">…</b>/</label><input id="f-slug" maxlength="40" placeholder="e.g. matwale" pattern="[a-z0-9-]*" autocapitalize="off" spellcheck="false"></div>
     <div class="field"><label for="f-owner">Owner name (private, stays on this device)</label><input id="f-owner" maxlength="80"></div>
     <div class="field"><label for="f-number">Owner phone / call number</label><input id="f-number" inputmode="tel" maxlength="16" placeholder="e.g. 0771 405 271"></div>
+    <div class="field"><label for="f-wa">Hotel WhatsApp for bookings (optional)</label><input id="f-wa" inputmode="tel" maxlength="18" placeholder="e.g. 0731 518 731"></div>
+    <div class="field"><label>🛏 Rooms &amp; prices (hotels and Airbnbs)</label><div id="f-rooms"></div><button class="soft" type="button" id="f-addroom" style="width:100%">+ Add a room</button></div>
     <p class="note" id="f-err" role="alert"></p>
     <div class="row"><button class="soft" value="cancel" type="button" id="f-cancel">Cancel</button><button value="save" id="f-save">Save</button></div>
     <button class="decline" type="button" id="f-delete" style="margin-top:10px;width:100%">Remove this space</button>
   </form>
+</dialog>
+<dialog id="pick" aria-label="Set the room's spot in the tour">
+  <div class="ph"><p><b>Tap Enter tour, walk to the room and face it.</b> Then tap <b>Use this spot</b>.</p>
+  <div class="row"><button class="soft" type="button" id="pk-cancel">Cancel</button><button type="button" id="pk-use">Use this spot</button></div></div>
+  <iframe id="pk-frame" title="The tour" allow="xr-spatial-tracking; fullscreen"></iframe>
 </dialog>
 <div id="reelstage" hidden><iframe id="reelframe" title="Recording a reel" allow="autoplay; fullscreen; xr-spatial-tracking"></iframe><div id="reelmsg" hidden></div></div>
 <footer>SpaceTwinz · Matwale Hub · East Africa – Uganda</footer>
@@ -277,8 +293,42 @@ function edit(i) {
   editing = i; const s = spaces[i] || { name: '', where: '', tourId: '', number: '', maps: '', type: 'Residential', slug: '' };
   $('dlgtitle').textContent = i < 0 ? 'Add a space' : 'Edit space';
   $('f-name').value = s.name; $('f-where').value = s.where || ''; $('f-maps').value = s.maps || ''; $('f-type').value = s.type || 'Residential'; $('f-slug').value = s.slug || ''; $('f-slugshow').textContent = s.slug || '…'; $('f-slug').dataset.touched = s.slug ? '1' : ''; $('f-tour').value = s.tourId; $('f-owner').value = owners[s.tourId] || ''; $('f-number').value = formatNumber(s.number);
+  $('f-wa').value = formatNumber(s.whatsapp || ''); roomsDraft = JSON.parse(JSON.stringify(s.rooms || [])); drawRooms();
   $('f-delete').hidden = i < 0; $('f-err').textContent = ''; $('dlg').showModal(); $('f-name').focus();
 }
+// ---- Rooms & prices: guests see them in the tour and can book a room ----
+let roomsDraft = [], picking = -1;
+const waNum = v => { const d = String(v || '').replace(/\D/g, ''); return /^0\d{9}$/.test(d) ? '256' + d.slice(1) : /^\d{11,15}$/.test(d) ? d : ''; };
+function drawRooms() {
+  $('f-rooms').innerHTML = roomsDraft.map((r, i) => `<div class="room">
+    <div class="rtop"><input data-k="name" data-i="${i}" value="${esc(r.name || '')}" maxlength="60" placeholder="Room name, e.g. Deluxe Double" aria-label="Room name"><button class="soft rx" type="button" data-rx="${i}" aria-label="Remove this room">×</button></div>
+    <div class="rgrid"><input data-k="price" data-i="${i}" value="${r.price || ''}" inputmode="numeric" placeholder="Price / night" aria-label="Price per night"><select data-k="currency" data-i="${i}" aria-label="Currency"><option${r.currency === 'USD' ? '' : ' selected'}>UGX</option><option${r.currency === 'USD' ? ' selected' : ''}>USD</option></select><input data-k="guests" data-i="${i}" value="${r.guests || ''}" inputmode="numeric" placeholder="Guests" aria-label="Number of guests"></div>
+    <input data-k="amenities" data-i="${i}" value="${esc((r.amenities || []).join(', '))}" maxlength="200" placeholder="Amenities, e.g. Wi-Fi, breakfast, AC, TV" aria-label="Amenities">
+    <button class="soft" type="button" data-spot="${i}">${r.sweep ? '📍 Spot in the tour is set ✓ (change)' : '📍 Set its spot in the tour'}</button></div>`).join('')
+    || '<p class="note" style="margin:0 0 8px">No rooms yet. Add rooms so guests see prices in the tour and can book a room.</p>';
+  $('f-rooms').querySelectorAll('[data-k]').forEach(el => el.oninput = el.onchange = () => {
+    const r = roomsDraft[+el.dataset.i], k = el.dataset.k, v = el.value;
+    if (k === 'price') r.price = Number(v.replace(/[^\d.]/g, '')) || 0;
+    else if (k === 'guests') r.guests = Math.min(99, parseInt(v) || 0);
+    else if (k === 'amenities') r.amenities = v.split(',').map(x => x.trim()).filter(Boolean).slice(0, 12);
+    else r[k] = v;
+  });
+  $('f-rooms').querySelectorAll('[data-rx]').forEach(b => b.onclick = () => { roomsDraft.splice(+b.dataset.rx, 1); drawRooms(); });
+  $('f-rooms').querySelectorAll('[data-spot]').forEach(b => b.onclick = () => {
+    const id = tourIdFrom($('f-tour').value); if (!id) return $('f-err').textContent = 'Add the Matterport link first.';
+    picking = +b.dataset.spot; $('pk-frame').src = '../tour/?m=' + encodeURIComponent(id) + '&pick=1'; $('pick').showModal();
+  });
+}
+$('f-addroom').onclick = () => { if (roomsDraft.length >= 30) return; roomsDraft.push({ name: '', price: 0, currency: 'UGX', guests: 2, amenities: [] }); drawRooms(); $('f-rooms').querySelector('.room:last-child input')?.focus(); };
+const closePick = () => { $('pick').close(); $('pk-frame').src = 'about:blank'; };
+$('pk-cancel').onclick = closePick;
+$('pk-use').onclick = async () => {
+  const w = $('pk-frame').contentWindow, nav = w?.merakiReel?.nav, sid = nav?.current?.sid;
+  if (!sid) return toast('Tap “Enter tour” first, then walk to the room.');
+  let yaw = null; try { const p = await w.merakiReel.sdk.Camera.getPose(); yaw = Math.round(p.rotation.y); } catch {}
+  const r = roomsDraft[picking]; if (r) { r.sweep = sid; if (yaw != null) r.yaw = yaw; else delete r.yaw; }
+  closePick(); drawRooms(); toast('Spot saved for ' + (r?.name || 'this room'));
+};
 $('add').onclick = () => edit(-1);
 $('libadd').onclick = () => edit(-1);
 const slugify = t => String(t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
@@ -295,11 +345,17 @@ $('form').onsubmit = e => {
   if (spaces.some((s, i) => i !== editing && s.tourId === tourId)) return $('f-err').textContent = 'That tour is already on the list.';
   const maps = $('f-maps').value.trim();
   if (maps && !goodMaps(maps)) return $('f-err').textContent = 'Paste a Google Maps link (from Share › Copy link in Google Maps).';
+  const wa = $('f-wa').value.trim();
+  if (wa && !waNum(wa)) return $('f-err').textContent = 'WhatsApp number: use e.g. 0731 518 731 or the full number with country code.';
+  if (roomsDraft.some(r => !String(r.name || '').trim() && (r.price || r.sweep))) return $('f-err').textContent = 'Give every room a name.';
   const slug = ($('f-slug').value.trim() || slugify($('f-name').value)).toLowerCase();
   if (!/^[a-z0-9-]{2,40}$/.test(slug)) return $('f-err').textContent = 'Short address: use small letters, numbers and dashes only.';
   if (['call', 'tour', 'bots', 'spaces'].includes(slug) || spaces.some((x, k) => k !== editing && x.slug === slug)) return $('f-err').textContent = 'That short address is already used. Pick another.';
   const s = { tourId, name: $('f-name').value.trim(), where: $('f-where').value.trim(), number: num, type: $('f-type').value, slug, added: spaces[editing]?.added || new Date().toISOString().slice(0, 10) };
   if (maps) s.maps = maps;
+  if (wa) s.whatsapp = waNum(wa);
+  const rooms = roomsDraft.filter(r => String(r.name || '').trim()).map(r => ({ name: r.name.trim().slice(0, 60), ...(r.price ? { price: r.price, currency: r.currency === 'USD' ? 'USD' : 'UGX' } : {}), ...(r.guests ? { guests: r.guests } : {}), ...(r.amenities?.length ? { amenities: r.amenities } : {}), ...(r.sweep ? { sweep: r.sweep } : {}), ...(r.yaw != null && r.sweep ? { yaw: r.yaw } : {}) }));
+  if (rooms.length) s.rooms = rooms;
   if (editing >= 0 && spaces[editing].tourId !== tourId) delete owners[spaces[editing].tourId];
   if ($('f-owner').value.trim()) owners[tourId] = $('f-owner').value.trim(); else delete owners[tourId];
   if (editing < 0) spaces.push(s); else spaces[editing] = s;
