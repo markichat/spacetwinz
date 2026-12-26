@@ -125,6 +125,8 @@ dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:
 .sp .info{min-width:0;grid-template-columns:minmax(0,1fr) auto}
 #webbar:not([hidden]){display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px;margin:10px 0;background:#123a30;color:#fff;border-radius:12px}
 @media(max-width:520px){.grid.list .sp .thumb{width:26%}.grid.list .sp .info{padding:8px}}
+#lock[hidden],#resetdraft[hidden]{display:none}
+#webpublish,#publish,#keypick{background:#78f4d4;color:#002e28;white-space:normal}
 </style>
 </head>
 <body>
@@ -145,7 +147,7 @@ dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:
       <div class="libview" role="group" aria-label="View"><button type="button" class="soft on" id="v-grid" aria-pressed="true" title="Grid">▦</button><button type="button" class="soft" id="v-list" aria-pressed="false" title="List">☰</button></div>
       <button type="button" id="libadd">+ Add space</button>
     </div>
-    <div id="webbar" hidden><span>Unpublished changes</span><button type="button" id="webpublish">Publish to tours</button></div>
+    <div id="webbar" hidden><span>Unpublished changes</span><button type="button" id="webpublish">Publish to Space Twinz</button></div>
     <div class="libbody">
       <nav class="folders" aria-label="Folders" id="folders"></nav>
       <div id="libitems" class="grid" aria-live="polite"></div>
@@ -156,9 +158,9 @@ dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:
     <div class="bar">
       <h2>Calls &amp; owners <span id="dirty" class="dirty" hidden>· unpublished changes</span></h2>
       <button class="soft" id="add" type="button">+ Add space</button>
-      <button id="publish" type="button">Publish to tours</button>
+      <button id="publish" type="button">Publish to Space Twinz</button>
     </div>
-    <p class="note" id="pubnote" style="margin:6px 0 10px">Live status updates on its own. Number changes reach tours about 1–2 minutes after you publish.</p>
+    <p class="note" id="pubnote" style="margin:6px 0 10px">Only selected spaces appear on the website. Updates may take a minute.</p>
     <div style="overflow-x:auto"><table>
       <thead><tr><th>Space / tour</th><th>Owner</th><th>Call number</th><th>Owner app</th><th>Right now</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
@@ -169,21 +171,13 @@ dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:
     <div class="reelbar"><h2>🎬 Reels</h2>
       <select id="reelshape" aria-label="Reel shape"><option value="vertical">Vertical 9:16 · 4K · Reels, TikTok, Status</option><option value="square">Square 1:1 · 4K · Feed</option><option value="landscape">Landscape 16:9 · 4K · YouTube</option></select>
       <button id="reelall" type="button">Make reels for all spaces</button></div>
-    <p class="note" id="reelnote" style="margin-top:8px">Meraki walks through each space in order, takes a sharp 4K shot at every stop, and makes a 30-second 4K video (about a minute per space). Use Chrome or Edge and keep this tab open and in front until it finishes. Download each reel from its space’s ⋯ menu or row. Reels are kept on this computer, and when GitHub is connected they are also saved to your website.</p>
+    <p class="note" id="reelnote" style="margin-top:8px">Meraki walks through each space in order, takes a sharp 4K shot at every stop, and makes a 30-second 4K video (about a minute per space). Use Chrome or Edge and keep this tab open and in front until it finishes. Download each reel from its space’s ⋯ menu or row. Reels are kept on this computer, and when publishing is unlocked they are also saved to your website.</p>
   </section>
 
   <section class="card">
-    <h2>Publishing</h2>
-    <p class="note" id="ghstate">To publish, connect your GitHub account once on this device.</p>
-    <details style="margin-top:10px"><summary class="note" style="cursor:pointer">Connect GitHub</summary>
-      <ol class="note" style="padding-left:18px">
-        <li>On github.com go to Settings › Developer settings › Fine-grained tokens › Generate new token.</li>
-        <li>Repository access: <b>Only select repositories › spacetwinz</b>. Permissions: <b>Contents › Read and write</b>.</li>
-        <li>Generate it, then paste it below. It is kept only in this browser.</li>
-      </ol>
-      <div class="row"><input id="token" type="password" autocomplete="off" placeholder="github_pat_…" style="flex:3"><button class="soft" id="savetoken" type="button">Save</button></div>
-      <button class="soft" id="forget" type="button" style="margin-top:8px">Disconnect GitHub on this device</button>
-    </details>
+    <h2 id="pubtitle">Space Twinz publishing</h2>
+    <p id="keymsg" class="note" role="status">Select SpaceTwinz-Publisher.json once per tab. The private key stays on your device.</p>
+    <div class="row"><button id="keypick" type="button">Choose publishing key</button><input hidden type="file" style="display:none" id="keyfile" accept=".json,application/json"><button class="soft" id="lock" type="button" hidden>Lock</button><button class="soft" type="button" id="resetdraft" hidden>Reload live catalogue</button></div>
   </section>
 </main>
 
@@ -231,7 +225,7 @@ dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:
 import { loadPeer, peerIdFor, cleanNumber, validNumber, formatNumber, toast, APP_URL } from './call-core.js?v=11';
 import { canRecord, recordReel, fileName, wait, LENGTH } from '../tour/reel-core.js?v=5';
 const $ = id => document.getElementById(id);
-const REPO = 'markichat/spacetwinz', FILE = 'call/spaces.json';
+let revision=null, signingKey=null;
 const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Google Maps share links only (maps.app.goo.gl, goo.gl/maps, google.com/maps).
@@ -252,14 +246,16 @@ const live = new Map(); // number -> {state:'online'|'offline'|'checking', statu
 
 async function load() {
   const draft = ls.get('st-admin-draft');
-  if (dirty && draft) { spaces = JSON.parse(draft); }
-  else {
-    try { spaces = (await (await fetch('spaces.json?t=' + Date.now(), { cache: 'no-store' })).json()).spaces || []; }
-    catch { spaces = draft ? JSON.parse(draft) : []; }
-  }
+  try {
+    const r=await fetch('/call/spaces.json?t='+Date.now(),{cache:'no-store'});
+    if(!r.ok)throw Error();
+    const data=await r.json();
+    revision=dirty && draft ? ls.get('st-draft-base') || data.updated : data.updated;
+    spaces=dirty && draft ? JSON.parse(draft) : data.spaces;
+  }catch{ spaces=draft?JSON.parse(draft):[]; toast('Offline. Refresh before publishing.'); }
   render(); watchAll();
 }
-function saveDraft() { ls.set('st-admin-draft', JSON.stringify(spaces)); ls.set('st-admin-owners', JSON.stringify(owners)); dirty = true; ls.set('st-admin-dirty', '1'); render(); watchAll(); }
+function saveDraft() { if(revision)ls.set('st-draft-base',revision); ls.set('st-admin-draft', JSON.stringify(spaces)); ls.set('st-admin-owners', JSON.stringify(owners)); dirty = true; ls.set('st-admin-dirty', '1'); render(); watchAll(); }
 
 const categoryFor = s => s.websiteCategory || (s.type === 'Education' ? 'All' : /hall|reception|venue/i.test(s.name+' '+s.type) ? 'Venues' : 'Stays');
 function webButton(s,i) {
@@ -275,10 +271,11 @@ document.addEventListener('click', e=>{
   s.includeOnWebsite=s.includeOnWebsite!==true;
   s.websiteCategory=categoryFor(s);
   saveDraft();
-  toast('Saved as a draft. Tap “Publish to tours” to update the website.');
+  toast('Saved as a draft. Tap “Publish to Space Twinz” to update the website.');
 });
 function render() {
   $('webbar').hidden = !dirty;
+  $('resetdraft').hidden = !dirty;
   $('dirty').hidden = !dirty;
   $('rows').innerHTML = spaces.map((s, i) => {
     const n = cleanNumber(s.number), L = n ? live.get(n) : null;
@@ -424,14 +421,44 @@ $('form').onsubmit = e => {
   if (editing >= 0 && spaces[editing].tourId !== tourId) delete owners[spaces[editing].tourId];
   if ($('f-owner').value.trim()) owners[tourId] = $('f-owner').value.trim(); else delete owners[tourId];
   if (editing < 0) spaces.push(s); else spaces[editing] = s;
-  $('dlg').close(); saveDraft(); toast('Saved. Tap “Publish to tours” to send it live.');
+  $('dlg').close(); saveDraft(); toast('Saved. Tap “Publish to Space Twinz” to send it live.');
 };
 
-// Publish spaces.json to the website (gh-pages is what the site serves; main keeps a copy).
-const token = () => ls.get('st-admin-gh');
-function ghState() { $('ghstate').textContent = token() ? 'GitHub is connected on this device. “Publish to tours” updates your website.' : 'To publish, connect your GitHub account once on this device.'; }
-$('savetoken').onclick = () => { const t = $('token').value.trim(); if (!/^(github_pat_|ghp_)/.test(t)) return toast('That doesn’t look like a GitHub token'); ls.set('st-admin-gh', t); $('token').value = ''; ghState(); toast('GitHub connected'); };
-$('forget').onclick = () => { ls.del('st-admin-gh'); ghState(); toast('GitHub disconnected'); };
+// Publishing keys are imported locally and only signatures leave this tab.
+const encoder=new TextEncoder();
+$('resetdraft').onclick=()=>{
+ if(!confirm('Discard the unpublished changes on this device and load the current Space Twinz catalogue?'))return;
+ ls.set('st-admin-dirty','0');location.reload();
+};
+function keyStatus(message){
+ $('keymsg').textContent=message;
+ $('lock').hidden=!signingKey;
+ $('keypick').textContent=signingKey?'Change key':'Choose publishing key';
+}
+$('lock').onclick=()=>{signingKey=null;keyStatus('Publishing locked.')};
+$('keypick').onclick=()=>$('keyfile').click();
+$('keyfile').onchange=async()=>{
+ const input=$('keyfile'), file=input.files[0]; if(!file)return;
+ input.value='';signingKey=null;
+ try{
+  if(file.size>4096)throw Error();
+  const key=await crypto.subtle.importKey('jwk',JSON.parse(await file.text()),{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+  await signed('/api/publish/check','{}',key);
+  signingKey=key;keyStatus('Ready to publish on Space Twinz.');toast('Key accepted. Tap Publish to Space Twinz.');
+  $('publish').scrollIntoView({block:'center'});
+ }catch(e){keyStatus(e.publicMessage||'Unable to verify your Space Twinz key. Check your file and connection.')}
+};
+async function signed(path,body,key=signingKey){
+ const t=String(Date.now()),buf=typeof body==='string'?encoder.encode(body):await body.arrayBuffer();
+ const sum=await crypto.subtle.digest('SHA-256',buf);
+ const to64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+ const stamp=encoder.encode(['SpaceTwinz-v1',path,t,to64(sum)].join('|'));
+ const signature=to64(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,stamp));
+ const r=await fetch(path,{method:'POST',redirect:'error',headers:{'X-ST-Time':t,'X-ST-Signature':signature,'Content-Type':typeof body==='string'?'application/json':body.type},body});
+ const data=await r.json();
+ if(!r.ok){const err=Error(data.error||'Publish failed');err.publicMessage=err.message;throw err}
+ return data;
+}
 function updateMapPreview() {
   const field = $('f-maps'), link = $('maps-preview'), url = field.value.trim();
   const valid = goodMaps(url);
@@ -440,23 +467,22 @@ function updateMapPreview() {
   field.setCustomValidity(!url || valid ? '' : 'Paste a Google Maps share link.');
 }
 $('f-maps').addEventListener('input', updateMapPreview);
-async function putFile(branch, text) {
-  const h = { Authorization: 'Bearer ' + token(), Accept: 'application/vnd.github+json' };
-  const url = `https://api.github.com/repos/${REPO}/contents/${FILE}`;
-  const cur = await fetch(url + '?ref=' + branch + '&t=' + Date.now(), { headers: h });
-  const sha = cur.ok ? (await cur.json()).sha : undefined;
-  const content = btoa(unescape(encodeURIComponent(text)));
-  const r = await fetch(url, { method: 'PUT', headers: h, body: JSON.stringify({ message: 'Update tour details and Google Maps links from the dashboard', content, sha, branch }) });
-  if (!r.ok) throw Error((await r.json().catch(() => ({}))).message || ('GitHub said ' + r.status));
-}
-$('publish').onclick = async () => {
-  if (!token()) { document.querySelector('details').open = true; return toast('Connect GitHub first (below)'); }
-  const text = JSON.stringify({ updated: new Date().toISOString(), spaces }, null, 2) + '\n';
-  $('webpublish').disabled=true; $('webpublish').textContent='Publishing…';
-  $('publish').disabled = true; $('publish').textContent = 'Publishing…';
-  try { await putFile('main', text); await putFile('gh-pages', text); dirty = false; ls.set('st-admin-dirty', '0'); render(); toast('Published. Tours update within about 2 minutes.'); }
-  catch (e) { toast('Could not publish: ' + e.message); }
-  finally { $('webpublish').disabled=false; $('webpublish').textContent='Publish to tours'; $('publish').disabled = false; $('publish').textContent = 'Publish to tours'; }
+$('publish').onclick=async()=>{
+ if(!signingKey){
+  $('pubtitle').scrollIntoView({block:'center'});
+  $('keypick').focus({preventScroll:true});toast('Choose your Space Twinz publishing key first.');return;
+ }
+ if(!revision)return toast('Refresh before publishing.');
+ const buttons=[$('publish'),$('webpublish')],snapshot=JSON.stringify(spaces);
+ buttons.forEach(b=>{b.disabled=true;b.textContent='Publishing…'});
+ try{
+  const data=await signed('/api/publish/tours',JSON.stringify({base:revision,spaces}));
+  if(!data.updated)throw Error('No confirmation from Space Twinz');
+  revision=data.updated;ls.set('st-draft-base',revision);
+  dirty=snapshot!==JSON.stringify(spaces);ls.set('st-admin-dirty',dirty?'1':'0');
+  render();toast(dirty?'Published. Newer edits are still in draft.':'Published to Space Twinz.');
+ }catch(e){toast('Could not publish: '+e.message);keyStatus(e.message);$('pubtitle').scrollIntoView({block:'center'})}
+ finally{buttons.forEach(b=>{b.disabled=false;b.textContent='Publish to Space Twinz'})}
 };
 // ---- Spaces library: every space we have, arranged like Matterport's Spaces page ----
 const TOURS_HOST = 'https://tours.spacetwinz.com';
@@ -517,7 +543,7 @@ document.addEventListener('click', e => { if (!e.target.closest?.('.menu,.more')
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('#libitems .menu').forEach(m => m.hidden = true); });
 
 // ---- Reels: Meraki records a 10-second walkthrough of each space for social media ----
-// Kept on this computer (browser storage); with GitHub connected, also saved to the website (call/reels/).
+// Kept on this computer (browser storage); with a publishing key, also saved to the website (call/reels/).
 const shape = () => $('reelshape').value;
 $('reelshape').value = ls.get('st-reel-shape') || 'vertical';
 $('reelshape').onchange = () => { ls.set('st-reel-shape', shape()); render(); };
@@ -540,21 +566,9 @@ async function loadReels() {
   } catch {}
   render();
 }
-async function ghPut(path, b64, message, branch = 'main') {
-  const h = { Authorization: 'Bearer ' + token(), Accept: 'application/vnd.github+json' };
-  const url = `https://api.github.com/repos/${REPO}/contents/${path}`;
-  const cur = await fetch(url + '?ref=' + branch + '&t=' + Date.now(), { headers: h });
-  const sha = cur.ok ? (await cur.json()).sha : undefined;
-  const r = await fetch(url, { method: 'PUT', headers: h, body: JSON.stringify({ message, content: b64, sha, branch }) });
-  if (!r.ok) throw Error((await r.json().catch(() => ({}))).message || ('GitHub said ' + r.status));
-}
-const toB64 = blob => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1]); f.onerror = no; f.readAsDataURL(blob); });
-async function publishReel(s, sh, blob, file) {
-  const path = `${s.tourId}-${sh}.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`;
-  await ghPut('call/reels/' + path, await toB64(blob), 'Reel for ' + s.name);
-  let idx = { reels: {} }; try { idx = await (await fetch('https://api.github.com/repos/' + REPO + '/contents/call/reels/index.json?ref=main&t=' + Date.now(), { headers: { Authorization: 'Bearer ' + token(), Accept: 'application/vnd.github.raw+json' } })).json(); } catch {}
-  idx.reels = idx.reels || {}; idx.reels[s.tourId + ':' + sh] = { path, file, at: Date.now(), name: s.name };
-  await ghPut('call/reels/index.json', btoa(unescape(encodeURIComponent(JSON.stringify(idx, null, 1)))), 'Reel index');
+async function publishReel(s,sh,blob){
+ const file=s.tourId+'-'+sh+'.'+(blob.type.includes('mp4')?'mp4':'webm');
+ await signed('/api/publish/reel/'+file,blob);
 }
 let reeling = false;
 async function makeReels(list) {
@@ -577,7 +591,7 @@ async function makeReels(list) {
       await store(key, { blob, file, at });
       const old = reels.get(key); if (old?.where === 'here') URL.revokeObjectURL(old.url);
       reels.set(key, { url: URL.createObjectURL(blob), file, at, where: 'here' }); made++;
-      if (token()) { msg.hidden = false; msg.textContent = `Saving ${s.name} to your website…`; try { await publishReel(s, sh, blob, file); } catch (e) { failed.push(s.name + ' (saved here only: ' + e.message + ')'); } }
+      if (signingKey) { msg.hidden = false; msg.textContent = `Saving ${s.name} to your website…`; try { await publishReel(s, sh, blob, file); } catch (e) { failed.push(s.name + ' (saved here only: ' + e.message + ')'); } }
     } catch (e) { failed.push(s.name); }
   }
   frame.src = 'about:blank'; stage.hidden = true; document.title = title;
@@ -586,7 +600,7 @@ async function makeReels(list) {
 }
 $('reelall').onclick = () => makeReels(spaces);
 
-ghState(); load(); loadReels();
+load(); loadReels();
 </script>
 </body>
 </html>
