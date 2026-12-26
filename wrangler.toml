@@ -1,3 +1,7 @@
 name = "spacetwinz-tours"
 pages_build_output_dir = "./dist"
 compatibility_date = "2025-05-01"
+
+[[env.production.kv_namespaces]]
+binding = "CATALOG"
+id = "3713c6df2014454185f2d4b9a2b32bf4"
