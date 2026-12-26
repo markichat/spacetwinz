@@ -174,15 +174,15 @@ const PLACES = [
 
   /* ---------------- SPACES (live SpaceTwinz tours) ---------------- */
   { id: "uganda-martyrs-university", kind: "Spaces", name: "Uganda Martyrs University", where: "Nkozi",
-    lat: -0.0040, lng: 32.0180, tour: "https://my.matterport.com/show/?m=AXGWGTXQXgP",
+    lat: -0.0040, lng: 32.0180, tour: "https://tours.spacetwinz.com/umu/",
     summary: "Walk around the Uganda Martyrs University campus at Nkozi in 3D.", learn: [], ask: "" },
   { id: "matwale-airbnb", kind: "Spaces", name: "Matwale Airbnb", where: "Mukono",
-    lat: 0.3530, lng: 32.7550, tour: "https://my.matterport.com/show/?m=Qvn1JgRygFw",
+    lat: 0.3530, lng: 32.7550, tour: "https://tours.spacetwinz.com/matwale/",
     summary: "A short-stay home in Mukono.", learn: [], ask: "" },
   { id: "sierra-cafe-hall", kind: "Spaces", name: "Sierra Café · Reception & Hall", where: "Kenya Road, Tororo",
-    lat: 0.6950, lng: 34.1790, tour: "https://my.matterport.com/show/?m=ynEeWje4BpL",
+    lat: 0.6950, lng: 34.1790, tour: "https://tours.spacetwinz.com/sierra-reception/",
     summary: "The reception and event hall at Sierra Café.", learn: [], ask: "" },
   { id: "sierra-cafe-room", kind: "Spaces", name: "Sierra Café · Double Room", where: "Kenya Road, Tororo",
-    lat: 0.6900, lng: 34.1850, tour: "https://my.matterport.com/show/?m=zd9mKnrW6T7",
+    lat: 0.6900, lng: 34.1850, tour: "https://tours.spacetwinz.com/sierra-double/",
     summary: "A double room at Sierra Café.", learn: [], ask: "" }
 ];
