@@ -120,6 +120,11 @@ td small a{color:#fff!important}
 .libempty{grid-column:1/-1;color:#9a9a9a;padding:30px;text-align:center;border:1px dashed #333;border-radius:14px}
 dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:600 16px 'Segoe UI',system-ui,sans-serif}
 @media(max-width:760px){.libbody{grid-template-columns:1fr}.folders{flex-direction:row;overflow-x:auto;gap:6px}.folders button{width:auto;white-space:nowrap;gap:8px}.folders hr,.folders .flabel{display:none}.grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}}
+.sp .web-action,#rows .web-action{grid-column:1/-1;margin-top:9px;background:#78f4d4;color:#002e28;font-size:14px;line-height:1.2;padding:10px 8px;min-height:42px;white-space:normal;border:1px solid #78f4d4;border-radius:12px;cursor:pointer}
+.sp .web-action[aria-pressed=true],#rows .web-action[aria-pressed=true]{background:#143b33;color:#91f8dc}
+.sp .info{min-width:0;grid-template-columns:minmax(0,1fr) auto}
+#webbar:not([hidden]){display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px;margin:10px 0;background:#123a30;color:#fff;border-radius:12px}
+@media(max-width:520px){.grid.list .sp .thumb{width:26%}.grid.list .sp .info{padding:8px}}
 </style>
 </head>
 <body>
@@ -140,6 +145,7 @@ dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:
       <div class="libview" role="group" aria-label="View"><button type="button" class="soft on" id="v-grid" aria-pressed="true" title="Grid">▦</button><button type="button" class="soft" id="v-list" aria-pressed="false" title="List">☰</button></div>
       <button type="button" id="libadd">+ Add space</button>
     </div>
+    <div id="webbar" hidden><span>Unpublished changes</span><button type="button" id="webpublish">Publish to tours</button></div>
     <div class="libbody">
       <nav class="folders" aria-label="Folders" id="folders"></nav>
       <div id="libitems" class="grid" aria-live="polite"></div>
@@ -255,7 +261,24 @@ async function load() {
 }
 function saveDraft() { ls.set('st-admin-draft', JSON.stringify(spaces)); ls.set('st-admin-owners', JSON.stringify(owners)); dirty = true; ls.set('st-admin-dirty', '1'); render(); watchAll(); }
 
+const categoryFor = s => s.websiteCategory || (s.type === 'Education' ? 'All' : /hall|reception|venue/i.test(s.name+' '+s.type) ? 'Venues' : 'Stays');
+function webButton(s,i) {
+  return '<button type="button" class="web-action" data-website="'+i+'" aria-pressed="'+(s.includeOnWebsite===true)+'">'+(s.includeOnWebsite===true?'Remove from website':'+ Add space to website')+'</button>';
+}
+$('webpublish').onclick=()=>$('publish').click();
+document.addEventListener('click', e=>{
+  const b=e.target.closest?.('[data-website]');
+  if (!b || $('publish').disabled) return;
+  const s=spaces[Number(b.dataset.website)];
+  if(!s) return;
+  if(!s.slug){edit(Number(b.dataset.website)); $('f-website').scrollIntoView({block:'center'});return;}
+  s.includeOnWebsite=s.includeOnWebsite!==true;
+  s.websiteCategory=categoryFor(s);
+  saveDraft();
+  toast('Saved as a draft. Tap “Publish to tours” to update the website.');
+});
 function render() {
+  $('webbar').hidden = !dirty;
   $('dirty').hidden = !dirty;
   $('rows').innerHTML = spaces.map((s, i) => {
     const n = cleanNumber(s.number), L = n ? live.get(n) : null;
@@ -263,7 +286,7 @@ function render() {
       : L.state === 'online' ? (L.busy ? '<span class="pill busy"><i></i>In a call</span>' : '<span class="pill on"><i></i>Online</span>') : '<span class="pill"><i></i>Offline</span>';
     const now = L?.state === 'online' ? (L.status === 'booked' ? `<span class="pill booked">Booked${L.until ? ' · until ' + esc(new Date(L.until + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })) : ''}</span>` : '<span class="pill available">Available</span>') : '<span class="note">—</span>';
     return `<tr>
-      <td><b>${esc(s.name)}</b><small>${esc(s.where || '')} · ${esc(s.tourId)}${goodMaps(s.maps) ? ` · <a href="${esc(s.maps)}" target="_blank" rel="noopener" style="color:inherit">📍 Map</a>` : ' · <span title="No Google Maps link yet">no map</span>'}</small></td>
+      <td><b>${esc(s.name)}</b><small>${esc(s.where || '')} · ${esc(s.tourId)}${goodMaps(s.maps) ? ` · <a href="${esc(s.maps)}" target="_blank" rel="noopener" style="color:inherit">📍 Map</a>` : ' · <span title="No Google Maps link yet">no map</span>'}</small>${webButton(s,i)}</td>
       <td>${esc(owners[s.tourId] || '') || '<span class="note">—</span>'}</td>
       <td>${n ? `<span class="mono">${esc(formatNumber(n))}</span>` : '<span class="none">Not assigned</span>'}</td>
       <td>${app}</td><td>${now}</td>
@@ -429,10 +452,11 @@ async function putFile(branch, text) {
 $('publish').onclick = async () => {
   if (!token()) { document.querySelector('details').open = true; return toast('Connect GitHub first (below)'); }
   const text = JSON.stringify({ updated: new Date().toISOString(), spaces }, null, 2) + '\n';
+  $('webpublish').disabled=true; $('webpublish').textContent='Publishing…';
   $('publish').disabled = true; $('publish').textContent = 'Publishing…';
   try { await putFile('main', text); await putFile('gh-pages', text); dirty = false; ls.set('st-admin-dirty', '0'); render(); toast('Published. Tours update within about 2 minutes.'); }
   catch (e) { toast('Could not publish: ' + e.message); }
-  finally { $('publish').disabled = false; $('publish').textContent = 'Publish to tours'; }
+  finally { $('webpublish').disabled=false; $('webpublish').textContent='Publish to tours'; $('publish').disabled = false; $('publish').textContent = 'Publish to tours'; }
 };
 // ---- Spaces library: every space we have, arranged like Matterport's Spaces page ----
 const TOURS_HOST = 'https://tours.spacetwinz.com';
@@ -471,7 +495,7 @@ function renderLibrary() {
       <a class="thumb" href="${esc(tourLink(s))}" target="_blank" rel="noopener" aria-label="Open ${esc(s.name)} tour"><img loading="lazy" alt="" src="${esc(thumb(s.tourId))}"><span class="b3d">3D</span>${st ? `<span class="st ${st}">${st === 'booked' ? 'Booked' : 'Available'}</span>` : ''}</a>
       <div class="info"><div class="nm" title="${esc(s.name)}">${esc(s.name)}</div>
         <button type="button" class="more" data-menu="${i}" aria-label="More for ${esc(s.name)}" aria-expanded="false">⋯</button>
-        <div class="meta">${esc([s.type, s.where].filter(Boolean).join(' · ') || s.tourId)}${when ? ' · ' + esc(when) : ''}</div></div>
+        <div class="meta">${esc([s.type, s.where].filter(Boolean).join(' · ') || s.tourId)}${when ? ' · ' + esc(when) : ''}</div>${webButton(s,i)}</div>
       <div class="menu" id="menu-${i}" hidden>
         <a href="${esc(tourLink(s))}" target="_blank" rel="noopener">↗ Open tour</a>
         <button type="button" data-copy="${i}">🔗 Copy link</button>
