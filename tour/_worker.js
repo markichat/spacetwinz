@@ -196,6 +196,17 @@ function valid(spaces){
 async function run(req,env){
  const url=new URL(req.url),p=url.pathname,db=env.CATALOG;
  const asset=path=>env.ASSETS.fetch(new URL(path,url.origin));
+ if(url.hostname==='www.spacetwinz.com'){
+   if(p==='/'||p==='/index.html'){
+     const home=await asset('/discover/');
+     if(!home.ok)return home;
+     const html=(await home.text()).replace('<html lang="en">','<html lang="en"><base href="/discover/">').replace('href="./"','href="/"');
+     return new Response(req.method==='HEAD'?null:html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
+   }
+   if(p.startsWith('/discover/'))return env.ASSETS.fetch(req);
+   url.hostname=host;
+   return Response.redirect(url.href,302);
+ }
  const read=async()=>await db.get(ROOT,'json')||await (await asset('/spaces.json')).json();
  if(p.startsWith('/api/auth/'))return auth(req,db,p);
  if(p==='/admin/login' || p==='/admin/login/'){
