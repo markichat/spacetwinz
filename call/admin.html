@@ -176,7 +176,7 @@ dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:
 
   <section class="card">
     <h2 id="pubtitle">Space Twinz publishing</h2>
-    <p id="keymsg" class="note" role="status">Select SpaceTwinz-Publisher.json once on your own device. This browser remembers it until you lock publishing.</p>
+    <p id="keymsg" class="note" role="status">Checking sign-in…</p>
     <div class="row"><button id="keypick" type="button">Choose publishing key</button><input hidden type="file" style="display:none" id="keyfile" accept=".json,application/json"><button class="soft" id="lock" type="button" hidden>Lock</button><button class="soft" type="button" id="resetdraft" hidden>Reload live catalogue</button></div>
   </section>
 </main>
@@ -225,7 +225,6 @@ dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:
 import { loadPeer, peerIdFor, cleanNumber, validNumber, formatNumber, toast, APP_URL } from './call-core.js?v=11';
 import { canRecord, recordReel, fileName, wait, LENGTH } from '../tour/reel-core.js?v=5';
 const $ = id => document.getElementById(id);
-window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 const online=!!document.querySelector('meta[name="st-session"]');
 let revision=null, signingKey=null;
 const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
@@ -250,7 +249,7 @@ let fetchedRevision=null,published=[],busyId='',pendingAction=null,lastWrite=0;
 async function load() {
   if(online){
    signingKey=true;
-   $('keymsg').textContent='Signed in with Google. Changes to website visibility publish immediately.';
+   $('keymsg').textContent='Signed in to Space Twinz. Changes to website visibility publish immediately.';
    $('keypick').hidden=true;$('signout').hidden=false;
    $('signout').onclick=async e=>{
     e.preventDefault();
@@ -258,7 +257,7 @@ async function load() {
     if(!r.ok)return toast('Sign out failed. Try again.');
     lockChannel?.postMessage('lock');location.replace('/admin/login');
    };
-   keyStorage('remove').catch(()=>{});
+   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
   }else{
    signingKey=await keyStorage('read').catch(()=>null);
    if(signingKey)keyStatus('Publishing unlocked on this browser. Lock to forget the key.');

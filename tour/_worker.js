@@ -44,6 +44,11 @@ async function auth(req,db,path){
  return json({ok:true},200,{'Set-Cookie':cookie(sessionCookie,'',0)});
  }
  if(Number(req.headers.get('Content-Length'))>16384)return json({error:'Request too large'},413);
+ if(path==='/api/auth/key'){
+ const bytes=await req.arrayBuffer();
+ if(bytes.byteLength>16384||await db.get(activeKey)||!await authorized(req,bytes))return denied();
+ return login(db);
+ }
  try{return await authenticate(req,db,path)}catch{return json({error:'Sign-in unsuccessful. Please try again.'},403)}
 }
 const configKey=ROOT+':google:client',activeKey=ROOT+':google:active';
@@ -91,6 +96,71 @@ async function authenticate(req,db,path){
  result.headers.append('Set-Cookie',cookie('__Host-stNonce','',0));
  return result;
 }
+function keyPage(){return new Response(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><title>Space Twinz · Sign in</title>
+<style>@font-face{font-family:Outfit;src:url(/discover/outfit.ttf)}body{margin:0;background:#f4faf7;color:#00372d;font:16px system-ui;display:grid;place-items:center;min-height:100svh}main{background:white;border-radius:28px;text-align:center;padding:44px 20px;width:min(390px,82vw);box-shadow:0 16px 68px #04332610}h1{font:32px Outfit,system-ui;margin:32px 0 14px}#google{display:flex;justify-content:center;margin:26px 0}p{color:#386158}a{color:#005c4d}img{max-width:80%}button{cursor:pointer;font:600 16px system-ui;border:0;border-radius:30px;background:#003d35;color:white;padding:15px;width:100%;margin:6px 0}button.secondary{background:#e4f8f0;color:#003d35}button:disabled{opacity:.55}p{line-height:1.5}footer{margin-top:26px;font-size:14px}label{display:block;margin:10px;font-size:14px}small{display:block;margin:14px 0;color:#47645f}</style>
+<main><img width="210" alt="Space Twinz" src="/discover/logo.webp"><h1>Control dashboard</h1><p role="status" id="msg">Sign in with your Space Twinz publishing key.</p>
+<button id="saved" hidden>Sign in with saved key</button>
+<button id="choose">Choose key file to sign in</button>
+<input type="file" hidden id="file" accept=".json,application/json">
+<label id="rememberRow"><input type="checkbox" id="remember"> Remember key on this private device</label>
+<button class="secondary" hidden id="forget">Forget saved key</button>
+<small>Use SpaceTwinz-Publisher.json. Your key stays on this device.</small>
+<footer><a href="/discover/">View website</a></footer></main>
+<script>
+const $=id=>document.getElementById(id),encoder=new TextEncoder();
+async function keyStorage(mode,key){
+ const d=await new Promise((ok,no)=>{const req=indexedDB.open('st-publishing',1);
+ req.onupgradeneeded=()=>req.result.createObjectStore('keys');
+ req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error)});
+ try{return await new Promise((ok,no)=>{
+ const tx=d.transaction('keys',mode==='read'?'readonly':'readwrite'),store=tx.objectStore('keys');
+ const req=mode==='read'?store.get('publisher'):mode==='save'?store.put(key,'publisher'):store.delete('publisher');
+ tx.oncomplete=()=>ok(req.result);tx.onabort=()=>no(tx.error);
+ })}finally{d.close()}
+}
+
+async function signed(path,body,key){
+ const t=String(Date.now()),buf=typeof body==='string'?encoder.encode(body):await body.arrayBuffer();
+ const sum=await crypto.subtle.digest('SHA-256',buf);
+ const to64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+ const stamp=encoder.encode(['SpaceTwinz-v1',path,t,to64(sum)].join('|'));
+ const signature=to64(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,stamp));
+ const r=await fetch(path,{method:'POST',redirect:'error',headers:{'X-ST-Time':t,'X-ST-Signature':signature,'Content-Type':typeof body==='string'?'application/json':body.type},body});
+ const data=await r.json();
+ if(!r.ok){const err=Error(data.error||'Publish failed');err.publicMessage=err.message;throw err}
+ return data;
+}
+
+let stored;
+function refresh(key){
+ stored=key;$('saved').hidden=$('forget').hidden=!stored;
+ $('choose').className=key?'secondary':'';
+ $('choose').textContent=key?'Use another key file':'Choose key file to sign in';
+}
+async function enter(file){
+ const buttons=document.querySelectorAll('button');
+ buttons.forEach(b=>b.disabled=true);
+ $('msg').textContent='Checking your key…';
+ try{
+ let key=stored;
+ if(file){
+ if(file.size>16384)throw Error();
+ key=await crypto.subtle.importKey('jwk',JSON.parse(await file.text()),{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+ }
+ await signed('/api/auth/key',JSON.stringify({nonce:crypto.randomUUID()}),key);
+ if(file&&$('remember').checked)await keyStorage('save',key).catch(()=>{});
+ location.replace('/call/admin?v=access');
+ }catch{
+ $('msg').textContent='Could not sign in. Check your key and internet connection.';
+ buttons.forEach(b=>b.disabled=false);
+ }
+}
+$('saved').onclick=()=>enter();
+$('choose').onclick=()=>$('file').click();
+$('file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)enter(f)};
+$('forget').onclick=async()=>{try{await keyStorage('remove');refresh(null);$('msg').textContent='Saved key removed.'}catch{$('msg').textContent='Unable to remove key. Clear site data on this device.'}};
+keyStorage('read').then(refresh).catch(()=>refresh(null));
+</script></html>`,{headers:{...safeHeaders,'Content-Type':'text/html;charset=utf-8','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"}})}
 function loginPage(){return new Response(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><title>Space Twinz · Sign in</title>
 <style>@font-face{font-family:Outfit;src:url(/discover/outfit.ttf)}body{margin:0;background:#f4faf7;color:#00372d;font:16px system-ui;display:grid;place-items:center;min-height:100svh}main{background:white;border-radius:28px;text-align:center;padding:44px 20px;width:min(390px,82vw);box-shadow:0 16px 68px #04332610}h1{font:32px Outfit,system-ui;margin:32px 0 14px}#google{display:flex;justify-content:center;margin:26px 0}p{color:#386158}a{color:#005c4d}img{max-width:80%}</style>
 <main><img width="210" alt="Space Twinz" src="/discover/logo.webp"><h1>Control dashboard</h1><p id="msg" role="status">Sign in with your administrator account.</p><div id="google"></div><a href="/discover/">View website</a></main>
@@ -131,15 +201,16 @@ async function run(req,env){
  if(p==='/admin/login' || p==='/admin/login/'){
    if(url.origin!==siteOrigin||!db)return json({error:'Unavailable'},404);
    if(await session(req,db))return Response.redirect(siteOrigin+'/call/admin?v=online',302);
-   return loginPage();
+   return await db.get(activeKey)||(await db.get(configKey)&&url.searchParams.get('login')!=='key')?loginPage():keyPage();
  }
- if(/^\/call\/admin(?:\.html|\/)?$/.test(p)&&db&&url.origin===siteOrigin){
+ if(/^\/call\/admin(?:\.html|\/)?$/i.test(decodeURIComponent(p).replace(/\/{2,}/g,'/'))){
+   if(!db||url.origin!==siteOrigin)return Response.redirect(siteOrigin+'/admin/login',302);
+   if(p!=='/call/admin')return Response.redirect(siteOrigin+'/call/admin',302);
    if(await session(req,db)){
     const page=await asset('/call/admin');
     return new Response((await page.text()).replace('<head>','<head><meta name="st-session" content="active">'),{headers:{...safeHeaders,'Content-Type':'text/html; charset=utf-8'}});
    }
-   if(await db.get(activeKey))return Response.redirect(siteOrigin+'/admin/login',302);
-   if(await db.get(configKey)&&url.searchParams.get('login')!=='key')return Response.redirect(siteOrigin+'/admin/login',302);
+   return Response.redirect(siteOrigin+'/admin/login',302);
  }
  if(p==='/api/publish/status')return json({ready:!!db,version:1});
  if(p.startsWith('/api/publish/')){
