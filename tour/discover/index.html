@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Space Twinz · Stays & Venues</title>
+<meta name="description" content="Walk through stays and venues in Uganda with Space Twinz.">
+<link rel="icon" href="icon.svg"><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="style.css">
+<header><a href="./"><img src="logo.webp" alt="Space Twinz" id="brand"></a>
+<nav aria-label="Filter spaces"><button>All</button><button><svg viewBox="0 0 24 24"><path d="M2 20V7m20 13v-7H2m0 4h20M5 13V8h14v5M12 8v5"/></svg>Stays</button><button><svg viewBox="0 0 24 24"><path d="M2 22 7 6l11 11Z M6 11l7 7M13 6l2-4m2 7 4-4m-2 8 3-1"/></svg>Venues</button></nav>
+<button class="mint plus" aria-label="List your space" title="List your space">+</button></header>
+<main>
+<section id="list"><div id="hero"></div><div class="heading"><h2>Share your stays and venues</h2><button class="dark switch"><svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17"/></svg>View map</button></div><div id="cards"></div></section>
+<section id="geo" hidden><div id="map"></div><div class="tools"><button class="dark switch">View list</button><input type="search" aria-label="Search by place" placeholder="Search by place"></div><div id="results"></div></section>
+</main>
+<button id="guide" aria-label="Ask Meraki"><img alt="" src="meraki.webp"></button>
+<dialog><button id="close" aria-label="Close">×</button><div id="body"></div></dialog>
+<script src="leaflet.js"></script><script src="app.js"></script></html>

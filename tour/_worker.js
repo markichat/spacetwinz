@@ -13,7 +13,7 @@ async function authorized(req,bytes){
  return await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,sig,enc.encode(['SpaceTwinz-v1',new URL(req.url).pathname,t,btoa(String.fromCharCode(...new Uint8Array(sum)))].join('|')));
  }catch{return false}
 }
-const validSlug=s=>/^[a-z0-9-]{2,40}$/.test(s)&&!['call','api','tour','bots','spaces','sample-house','reels','assets','explore','heritage'].includes(s);
+const validSlug=s=>/^[a-z0-9-]{2,40}$/.test(s)&&!['call','api','tour','bots','spaces','sample-house','reels','assets','explore','heritage','discover'].includes(s);
 function valid(spaces){
  if(!Array.isArray(spaces)||spaces.length>2000)return false;
  const ids=new Set(),slugs=new Set();
