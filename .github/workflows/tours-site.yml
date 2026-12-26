@@ -30,15 +30,4 @@ jobs:
           CLOUDFLARE_API_TOKEN="$K"; export CLOUDFLARE_API_TOKEN
           echo "Key length: ${#CLOUDFLARE_API_TOKEN}"
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::warning::Add the CLOUDFLARE_API_TOKEN secret to deploy tours.spacetwinz.com"; exit 0; fi
-          if grep -q 'CATALOG_NAMESPACE_ID' wrangler.toml; then
-            npx --yes wrangler@4 kv namespace list > "$RUNNER_TEMP/namespaces.json"
-            NS=$(jq -r '.[] | select(.title=="spacetwinz-tour-catalog") | .id' "$RUNNER_TEMP/namespaces.json")
-            if [ -z "$NS" ]; then
-              npx --yes wrangler@4 kv namespace create spacetwinz-tour-catalog
-              npx --yes wrangler@4 kv namespace list > "$RUNNER_TEMP/namespaces.json"
-              NS=$(jq -r '.[] | select(.title=="spacetwinz-tour-catalog") | .id' "$RUNNER_TEMP/namespaces.json")
-            fi
-            [[ "$NS" =~ ^[a-f0-9]{32}$ ]] || exit 1
-            sed -i "s/CATALOG_NAMESPACE_ID/$NS/g" wrangler.toml
-          fi
           npx --yes wrangler@4 pages deploy dist --project-name=spacetwinz-tours --branch=main --commit-dirty=true
