@@ -13,6 +13,104 @@ async function authorized(req,bytes){
  return await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,sig,enc.encode(['SpaceTwinz-v1',new URL(req.url).pathname,t,btoa(String.fromCharCode(...new Uint8Array(sum)))].join('|')));
  }catch{return false}
 }
+const siteOrigin='https://'+host;
+const sessionCookie='__Host-stSession';
+const safeHeaders={...headers,'X-Frame-Options':'DENY','Referrer-Policy':'strict-origin-when-cross-origin','Cross-Origin-Opener-Policy':'same-origin-allow-popups'};
+const randomID=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('');
+function getCookie(req,name){
+ const raw=(req.headers.get('Cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='))?.slice(name.length+1);
+ return /^[0-9a-f]{64}$/.test(raw)?raw:null;
+}
+const cookie=(name,v,age)=>name+'='+v+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age='+age;
+async function session(req,db){
+ if(new URL(req.url).origin!==siteOrigin)return false;
+ const sid=getCookie(req,sessionCookie);
+ if(!sid)return false;
+ const row=await db.get(ROOT+':session:'+sid,'json');
+ return !!row && row.expires>Date.now() && row.role==='admin';
+}
+async function login(db){
+ const sid=randomID(),age=28800;
+ await db.put(ROOT+':session:'+sid,JSON.stringify({role:'admin',expires:Date.now()+age*1000}),{expirationTtl:age});
+ return json({ok:true},200,{'Set-Cookie':cookie(sessionCookie,sid,age)});
+}
+async function auth(req,db,path){
+ if(!db||new URL(req.url).origin!==siteOrigin)return json({error:'Unavailable'},404);
+ if(path==='/api/auth/session'&&req.method==='GET')return json({authenticated:await session(req,db)});
+ if(req.method!=='POST'||req.headers.get('Origin')!==siteOrigin||req.headers.get('Content-Type')!=='application/json')return json({error:'Access denied'},403);
+ if(path==='/api/auth/logout'){
+ const sid=getCookie(req,sessionCookie);
+ if(sid)await db.delete(ROOT+':session:'+sid);
+ return json({ok:true},200,{'Set-Cookie':cookie(sessionCookie,'',0)});
+ }
+ if(Number(req.headers.get('Content-Length'))>16384)return json({error:'Request too large'},413);
+ try{return await authenticate(req,db,path)}catch{return json({error:'Sign-in unsuccessful. Please try again.'},403)}
+}
+const configKey=ROOT+':google:client',activeKey=ROOT+':google:active';
+
+const denied=()=>json({error:'Use the authorised Space Twinz Google account.'},403);
+function unpack(s){
+ if(!/^[a-zA-Z0-9_-]+$/.test(s))throw Error('Invalid encoding');
+ return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+}
+const decodePart=s=>JSON.parse(new TextDecoder().decode(unpack(s)));
+async function verifyGoogle(jwt,client,nonce,adminEmail){
+ const parts=jwt.split('.');
+ if(parts.length!==3)return null;
+ const [head,payload,signature]=parts,h=decodePart(head);
+ if(h.alg!=='RS256'||typeof h.kid!=='string'||h.crit)return null;
+ const res=await fetch('https://www.googleapis.com/oauth2/v3/certs',{redirect:'error',cf:{cacheTtl:1800,cacheEverything:true}});
+ if(!res.ok)return null;
+ const jwk=(await res.json()).keys.find(k=>k.kid===h.kid&&k.kty==='RSA'&&k.use==='sig'&&k.alg==='RS256');
+ if(!jwk)return null;
+ const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
+ if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,unpack(signature),enc.encode(head+'.'+payload)))return null;
+ const c=decodePart(payload),now=Date.now()/1000;
+ if(!['accounts.google.com','https://accounts.google.com'].includes(c.iss)||c.aud!==client||(c.azp&&c.azp!==client)||!nonce||c.nonce!==nonce)return null;
+ if(!Number.isFinite(c.exp)||!Number.isFinite(c.iat)||now>=c.exp||c.iat>now+60||c.iat<now-600)return null;
+ if(c.email_verified!==true||c.email?.toLowerCase()!==adminEmail||typeof c.sub!=='string'||!c.sub)return null;
+ return c.sub;
+}
+async function authenticate(req,db,path){
+ const {client,adminEmail}=await db.get(configKey,'json')||{};
+ if(!client)return json({error:'Google sign-in is awaiting the web client ID.'},503);
+ if(path==='/api/auth/challenge'){
+ const nonce=randomID();
+ return json({client,nonce},200,{'Set-Cookie':cookie('__Host-stNonce',nonce,600)});
+ }
+ if(path!=='/api/auth/google')return denied();
+ const nonce=getCookie(req,'__Host-stNonce');
+ if(!nonce)return denied();
+ const {credential}=await req.json();
+ const sub=await verifyGoogle(credential,client,nonce,adminEmail);
+ if(!sub)return denied();
+ const active=await db.get(activeKey);
+ if(active&&active!==sub)return denied();
+ const result=await login(db);
+ if(!active)await db.put(activeKey,sub);
+ result.headers.append('Set-Cookie',cookie('__Host-stNonce','',0));
+ return result;
+}
+function loginPage(){return new Response(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><title>Space Twinz · Sign in</title>
+<style>@font-face{font-family:Outfit;src:url(/discover/outfit.ttf)}body{margin:0;background:#f4faf7;color:#00372d;font:16px system-ui;display:grid;place-items:center;min-height:100svh}main{background:white;border-radius:28px;text-align:center;padding:44px 20px;width:min(390px,82vw);box-shadow:0 16px 68px #04332610}h1{font:32px Outfit,system-ui;margin:32px 0 14px}#google{display:flex;justify-content:center;margin:26px 0}p{color:#386158}a{color:#005c4d}img{max-width:80%}</style>
+<main><img width="210" alt="Space Twinz" src="/discover/logo.webp"><h1>Control dashboard</h1><p id="msg" role="status">Sign in with your administrator account.</p><div id="google"></div><a href="/discover/">View website</a></main>
+<script>
+const msg=document.querySelector('#msg');
+async function post(path,data={}){
+ const r=await fetch('/api/auth/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ const value=await r.json();if(!r.ok)throw Error(value.error);return value;
+}
+async function start(){
+ try{
+ const {client,nonce}=await post('challenge');
+ google.accounts.id.initialize({client_id:client,nonce,auto_select:false,callback:async res=>{
+   try{await post('google',{credential:res.credential});location.replace('/call/admin?v=online')}
+   catch(e){msg.textContent=e.message}
+ }});
+ google.accounts.id.renderButton(document.querySelector('#google'),{theme:'outline',size:'large',shape:'pill',text:'signin_with'});
+ }catch(e){msg.textContent=e.message}
+}
+</script><script src="https://accounts.google.com/gsi/client" async onload="start()" onerror="msg.textContent='Unable to load Google. Please reopen in Safari or Chrome.'"></script></html>`,{headers:{...safeHeaders,'Content-Type':'text/html;charset=utf-8','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; connect-src 'self' https://accounts.google.com; img-src 'self' data: https://*.googleusercontent.com; frame-ancestors 'none'; base-uri 'none'"}})}
 const validSlug=s=>/^[a-z0-9-]{2,40}$/.test(s)&&!['call','api','tour','bots','spaces','sample-house','reels','assets','explore','heritage','discover'].includes(s);
 function valid(spaces){
  if(!Array.isArray(spaces)||spaces.length>2000)return false;
@@ -29,6 +127,20 @@ async function run(req,env){
  const url=new URL(req.url),p=url.pathname,db=env.CATALOG;
  const asset=path=>env.ASSETS.fetch(new URL(path,url.origin));
  const read=async()=>await db.get(ROOT,'json')||await (await asset('/spaces.json')).json();
+ if(p.startsWith('/api/auth/'))return auth(req,db,p);
+ if(p==='/admin/login' || p==='/admin/login/'){
+   if(url.origin!==siteOrigin||!db)return json({error:'Unavailable'},404);
+   if(await session(req,db))return Response.redirect(siteOrigin+'/call/admin?v=online',302);
+   return loginPage();
+ }
+ if(/^\/call\/admin(?:\.html|\/)?$/.test(p)&&db&&url.origin===siteOrigin){
+   if(await session(req,db)){
+    const page=await asset('/call/admin');
+    return new Response((await page.text()).replace('<head>','<head><meta name="st-session" content="active">'),{headers:{...safeHeaders,'Content-Type':'text/html; charset=utf-8'}});
+   }
+   if(await db.get(activeKey))return Response.redirect(siteOrigin+'/admin/login',302);
+   if(await db.get(configKey)&&url.searchParams.get('login')!=='key')return Response.redirect(siteOrigin+'/admin/login',302);
+ }
  if(p==='/api/publish/status')return json({ready:!!db,version:1});
  if(p.startsWith('/api/publish/')){
  if(!db||url.hostname!==host||req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Not authorized'},403);
@@ -37,7 +149,15 @@ async function run(req,env){
  if(Number(req.headers.get('Content-Length'))>limit)return json({error:'File too large'},413);
  const bytes=await req.arrayBuffer();
  if(bytes.byteLength>limit)return json({error:'File too large'},413);
- if(!await authorized(req,bytes))return json({error:'Use the Space Twinz publishing key and check your clock.'},403);
+ const live=await db.get(activeKey);
+ const signedIn=await session(req,db);
+ if(!signedIn&&(live||!await authorized(req,bytes)))return json({error:'Sign in to Space Twinz to publish.'},403);
+ if(p==='/api/publish/google-config'){
+  if(live||signedIn)return json({error:'Already activated'},403);
+  const {client,adminEmail}=JSON.parse(new TextDecoder().decode(bytes));
+  if(!/^[0-9]+-[a-z0-9-]+\.apps\.googleusercontent\.com$/.test(client)||!/^[-.a-z0-9_]+@gmail\.com$/.test(adminEmail))return json({error:'Invalid configuration'},400);
+  await db.put(configKey,JSON.stringify({client,adminEmail}));return json({ok:true});
+ }
  if(p==='/api/publish/check')return json({ok:true});
  if(isReel){
  const m=p.match(/^\/api\/publish\/reel\/([a-zA-Z0-9]{6,20})-(vertical|square|landscape)\.(mp4|webm)$/);

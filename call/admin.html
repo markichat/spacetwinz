@@ -127,7 +127,7 @@ dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:
 @media(max-width:520px){.grid.list .sp .thumb{width:26%}.grid.list .sp .info{padding:8px}}
 #lock[hidden],#resetdraft[hidden]{display:none}
 #webpublish,#publish,#keypick{background:#78f4d4;color:#002e28;white-space:normal}
-</style>
+#signout[hidden],#keypick[hidden]{display:none!important}</style>
 </head>
 <body>
 <header><img src="icon-192.png" alt=""><div><small>SPACETWINZ</small><h1>Control dashboard</h1></div></header>
@@ -145,7 +145,7 @@ dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:
       <div class="libsearch"><input id="libq" type="search" placeholder="Search spaces, places, IDs…" aria-label="Search spaces"></div>
       <select id="libsort" aria-label="Sort spaces"><option value="new">Recently added</option><option value="old">Oldest first</option><option value="az">Name A–Z</option><option value="za">Name Z–A</option></select>
       <div class="libview" role="group" aria-label="View"><button type="button" class="soft on" id="v-grid" aria-pressed="true" title="Grid">▦</button><button type="button" class="soft" id="v-list" aria-pressed="false" title="List">☰</button></div>
-      <a class="btn soft" href="/discover/" target="_blank" rel="noopener">View website</a><button type="button" id="libadd">+ Add space</button>
+      <a class="btn soft" href="/discover/" target="_blank" rel="noopener">View website</a><a class="btn soft" id="signout" href="#pubtitle" hidden>Sign out</a><button type="button" id="libadd">+ Add space</button>
     </div>
     <div id="webbar" hidden><span>Unpublished changes</span><button type="button" id="webpublish">Publish to Space Twinz</button></div>
     <div class="libbody">
@@ -225,6 +225,8 @@ dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:
 import { loadPeer, peerIdFor, cleanNumber, validNumber, formatNumber, toast, APP_URL } from './call-core.js?v=11';
 import { canRecord, recordReel, fileName, wait, LENGTH } from '../tour/reel-core.js?v=5';
 const $ = id => document.getElementById(id);
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+const online=!!document.querySelector('meta[name="st-session"]');
 let revision=null, signingKey=null;
 const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -246,8 +248,21 @@ const live = new Map(); // number -> {state:'online'|'offline'|'checking', statu
 
 let fetchedRevision=null,published=[],busyId='',pendingAction=null,lastWrite=0;
 async function load() {
-  signingKey=await keyStorage('read').catch(()=>null);
-  if(signingKey)keyStatus('Publishing unlocked on this browser. Lock to forget the key.');
+  if(online){
+   signingKey=true;
+   $('keymsg').textContent='Signed in with Google. Changes to website visibility publish immediately.';
+   $('keypick').hidden=true;$('signout').hidden=false;
+   $('signout').onclick=async e=>{
+    e.preventDefault();
+    const r=await fetch('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    if(!r.ok)return toast('Sign out failed. Try again.');
+    lockChannel?.postMessage('lock');location.replace('/admin/login');
+   };
+   keyStorage('remove').catch(()=>{});
+  }else{
+   signingKey=await keyStorage('read').catch(()=>null);
+   if(signingKey)keyStatus('Publishing unlocked on this browser. Lock to forget the key.');
+  }
   const draft = ls.get('st-admin-draft');
   try {
     const r=await fetch('/call/spaces.json?t='+Date.now(),{cache:'no-store'});
@@ -460,6 +475,7 @@ $('resetdraft').onclick=()=>{
  ls.set('st-admin-dirty','0');location.reload();
 };
 function keyStatus(message){
+ if(online){$('keymsg').textContent=message;return}
  $('keymsg').textContent=message;
  $('lock').hidden=!signingKey;
  $('keypick').textContent=signingKey?'Change key':'Choose publishing key';
@@ -475,7 +491,7 @@ async function keyStorage(mode,key){
  })}finally{d.close()}
 }
 const lockChannel=typeof BroadcastChannel==='function'?new BroadcastChannel('st-lock'):null;
-function locked(){signingKey=null;pendingAction=null;keyStatus('Publishing locked.')}
+function locked(){if(online){location.replace("/admin/login");return}signingKey=null;pendingAction=null;keyStatus('Publishing locked.')}
 if(lockChannel)lockChannel.onmessage=locked;
 $('lock').onclick=async()=>{locked();lockChannel?.postMessage('lock');try{await keyStorage('remove')}catch{keyStatus('Locked in this tab. Clear site data to forget this device.')}};
 $('keyfile').oncancel=()=>{pendingAction=null};
@@ -495,6 +511,11 @@ $('keyfile').onchange=async()=>{
  }catch(e){keyStatus(e.publicMessage||'Unable to verify your Space Twinz key. Check your file and connection.');toast('Could not unlock. Select SpaceTwinz-Publisher.json.')}
 };
 async function signed(path,body,key=signingKey){
+ if(online){
+  const r=await fetch(path,{method:'POST',headers:{'Content-Type':typeof body==='string'?'application/json':body.type},body});
+  if(r.status===403){location.assign('/admin/login');throw Error('Sign in again.')}
+  const data=await r.json();if(!r.ok)throw Error(data.error||'Publishing failed');return data;
+ }
  const t=String(Date.now()),buf=typeof body==='string'?encoder.encode(body):await body.arrayBuffer();
  const sum=await crypto.subtle.digest('SHA-256',buf);
  const to64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
