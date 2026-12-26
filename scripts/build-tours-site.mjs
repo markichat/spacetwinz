@@ -37,3 +37,11 @@ fs.writeFileSync(admin, fs.readFileSync(admin, 'utf8').replaceAll('../tour/', '.
 fs.writeFileSync(path.join(out, '_redirects'), '/reels/:file https://github.com/markichat/spacetwinz/releases/download/reels/:file 302\n');
 fs.writeFileSync(path.join(out, '404.html'), '<meta charset="utf-8"><title>Space Twinz</title><p>Tour not found. <a href="https://spacetwinz.com/">Explore Space Twinz</a></p>');
 console.log('Built', out, 'with', [...pages.keys()].map(s => '/' + s + '/').join(' '));
+
+// Public discovery is separate from direct tour availability.
+const visible = listed.filter(s => s.includeOnWebsite === true && pages.get(s.slug) === s &&
+  !reserved.has(s.slug) && /^[a-z0-9-]{2,40}$/.test(s.slug) && /^[A-Za-z0-9]{6,20}$/.test(s.tourId))
+  .map(({name,where,tourId,slug,websiteCategory,websitePoint,includeOnWebsite}) =>
+    ({name,where,tourId,slug,websiteCategory,websitePoint,includeOnWebsite}));
+fs.writeFileSync(path.join(out,'website.json'),JSON.stringify({spaces:visible}));
+fs.appendFileSync(path.join(out,'_headers'),'\n/website.json\n  Access-Control-Allow-Origin: *\n  Cache-Control: no-store\n');

@@ -186,6 +186,16 @@ dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:
     <h2 id="dlgtitle">Space</h2>
     <div class="field"><label for="f-name">Space name</label><input id="f-name" required maxlength="80"></div>
     <div class="field"><label for="f-type">Type of space</label><select id="f-type"><option>Residential</option><option>Hospitality</option><option>Education</option><option>Commercial</option><option>Events &amp; venues</option><option>Religious &amp; heritage</option><option>Other</option></select></div>
+    <div class="field">
+      <label style="display:flex;align-items:center;gap:10px;font-size:16px;cursor:pointer"><input type="checkbox" id="f-website" style="width:22px;height:22px;accent-color:#007966"> Include on website</label>
+      <small class="note">Save and publish to update the homepage and map. Turning this off keeps the direct tour link working.</small>
+      <div id="web-options" hidden>
+        <label for="f-category">Website category</label>
+        <select id="f-category"><option>Stays</option><option>Venues</option><option value="All">All only</option></select>
+        <label for="f-point">Map pin (optional latitude, longitude)</label>
+        <input id="f-point" placeholder="e.g. 0.3476, 32.5825" maxlength="50">
+      </div>
+    </div>
     <div class="field"><label for="f-where">Location</label><input id="f-where" maxlength="80" placeholder="e.g. Mukono"></div>
     <div class="field"><label for="f-maps">Google Maps link</label>
       <input id="f-maps" type="url" inputmode="url" maxlength="4096" placeholder="https://maps.app.goo.gl/…" aria-describedby="maps-tip">
@@ -306,6 +316,10 @@ function edit(i) {
   editing = i; const s = spaces[i] || { name: '', where: '', tourId: '', number: '', maps: '', type: 'Residential', slug: '' };
   $('dlgtitle').textContent = i < 0 ? 'Add a space' : 'Edit space';
   $('f-name').value = s.name; $('f-where').value = s.where || ''; $('f-maps').value = s.maps || ''; $('f-type').value = s.type || 'Residential'; $('f-slug').value = s.slug || ''; $('f-slugshow').textContent = s.slug || '…'; $('f-slug').dataset.touched = s.slug ? '1' : ''; $('f-tour').value = s.tourId; $('f-owner').value = owners[s.tourId] || ''; $('f-number').value = formatNumber(s.number);
+  $('f-website').checked = s.includeOnWebsite === true;
+  $('web-options').hidden = !$('f-website').checked;
+  $('f-category').value = s.websiteCategory || (s.type === 'Education' ? 'All' : /hall|reception|venue/i.test(s.name+' '+s.type) ? 'Venues' : 'Stays');
+  $('f-point').value = s.websitePoint?.join(', ') || '';
   $('f-wa').value = formatNumber(s.whatsapp || ''); roomsDraft = JSON.parse(JSON.stringify(s.rooms || [])); drawRooms();
   updateMapPreview();
   $('f-delete').hidden = i < 0; $('f-err').textContent = ''; $('dlg').showModal(); $('f-name').focus();
@@ -350,6 +364,12 @@ $('f-name').addEventListener('input', () => { if (!$('f-slug').dataset.touched) 
 $('f-slug').addEventListener('input', () => { $('f-slug').dataset.touched = '1'; $('f-slug').value = $('f-slug').value.toLowerCase().replace(/[^a-z0-9-]/g, ''); $('f-slugshow').textContent = $('f-slug').value || '…'; });
 $('f-cancel').onclick = () => $('dlg').close();
 $('f-delete').onclick = () => { if (!confirm('Remove “' + spaces[editing].name + '” from the dashboard? Its tour will stop showing the call button after you publish.')) return; delete owners[spaces[editing].tourId]; spaces.splice(editing, 1); $('dlg').close(); saveDraft(); };
+$('f-website').onchange = () => { $('web-options').hidden = !$('f-website').checked; };
+$('f-tour').addEventListener('input', () => {
+  $('f-website').checked = false;
+  $('web-options').hidden = true;
+  $('f-point').value = '';
+});
 $('form').onsubmit = e => {
   e.preventDefault();
   const tourId = tourIdFrom($('f-tour').value), num = cleanNumber($('f-number').value);
@@ -366,6 +386,14 @@ $('form').onsubmit = e => {
   if (!/^[a-z0-9-]{2,40}$/.test(slug)) return $('f-err').textContent = 'Short address: use small letters, numbers and dashes only.';
   if (['call', 'tour', 'bots', 'spaces'].includes(slug) || spaces.some((x, k) => k !== editing && x.slug === slug)) return $('f-err').textContent = 'That short address is already used. Pick another.';
   const s = { tourId, name: $('f-name').value.trim(), where: $('f-where').value.trim(), number: num, type: $('f-type').value, slug, added: spaces[editing]?.added || new Date().toISOString().slice(0, 10) };
+  s.includeOnWebsite = $('f-website').checked;
+  s.websiteCategory = $('f-category').value;
+  const point = $('f-point').value.trim();
+  if (point) {
+    const parts = point.split(',').map(x => x.trim());
+    if (parts.length === 2 && parts.every(x => x && Number.isFinite(Number(x))) && Math.abs(parts[0]) <= 85 && Math.abs(parts[1]) <= 180) s.websitePoint = parts.map(Number);
+    else if (s.includeOnWebsite) return $('f-err').textContent = 'Enter latitude, longitude or leave the map pin blank.';
+  }
   if (maps) s.maps = maps;
   if (wa) s.whatsapp = waNum(wa);
   const rooms = roomsDraft.filter(r => String(r.name || '').trim()).map(r => ({ name: r.name.trim().slice(0, 60), ...(r.price ? { price: r.price, currency: r.currency === 'USD' ? 'USD' : 'UGX' } : {}), ...(r.guests ? { guests: r.guests } : {}), ...(r.amenities?.length ? { amenities: r.amenities } : {}), ...(r.sweep ? { sweep: r.sweep } : {}), ...(r.yaw != null && r.sweep ? { yaw: r.yaw } : {}) }));
