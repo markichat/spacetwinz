@@ -38,3 +38,38 @@ article img{border-radius:5vw;aspect-ratio:1.4}h3{font-size:1rem}.share{top:5px;
 #guide{width:21vw;bottom:max(24px,env(safe-area-inset-bottom))}.tools>*{font-size:1rem;padding:.6em .8em}.leaflet-control-zoom{margin-top:80px!important}}
 @media(max-width:370px){nav button{font-size:.9rem}.heading button svg{display:none}#brand{width:155px}}
 h2{text-wrap:balance}.pin{font:700 1rem Outfit,sans-serif}#results{max-width:min(80%,420px)}
+
+/* Soft depth for discovery controls and photographs */
+#hero{box-shadow:0 3px 6px -3px #002a2240,0 16px 28px -16px #00372d61}
+#hero h1,#hero div>span{text-shadow:0 2px 12px #001f1a59}
+article a{display:block;border-radius:1.7vw}
+article img,.leaflet-popup-content img{box-shadow:0 2px 4px #00372d14,0 9px 16px -7px #00372d52;transition:box-shadow .24s,transform .24s}
+article h3{margin-top:.62em}
+:where(header,.heading,.tools,dialog,#hero) button,.pill,.share{
+ --shade:0 48 39;
+ background-image:linear-gradient(175deg,#ffffff24,transparent 65%);
+ box-shadow:inset 0 1px 0 #ffffff42,inset 0 -1px 0 #002a2214,0 2px 3px rgb(var(--shade) / .09),0 6px 13px -5px rgb(var(--shade) / .24);
+ transition:transform .18s,box-shadow .18s,filter .18s
+}
+nav [aria-pressed=true],.plus,.pill.mint,#host{--shade:0 129 100;box-shadow:inset 0 1px 0 #ffffff73,inset 0 -1px 0 #00594730,0 2px 4px #00594820,0 7px 15px -5px #00ae8580}
+#hero :is(.pill,button),.share{box-shadow:inset 0 1px 0 #ffffff73,0 2px 4px #001f1a33,0 8px 18px -4px #001f1a70}
+:is(button,a,input):focus-visible{outline:3px solid #007961;outline-offset:3px}
+#hero :focus-visible{outline-color:white}
+@media(hover:hover) and (pointer:fine){
+ article a:hover{filter:none}
+ article a:hover img,article a:focus-visible img{transform:translateY(-3px);box-shadow:0 3px 6px #00372d21,0 16px 25px -10px #00372d69}
+ :is(header,.heading,.tools,dialog,#hero,article,.leaflet-popup-content) :is(button,.pill):hover{
+ filter:brightness(1.035);transform:translateY(-2px);
+ box-shadow:inset 0 1px 0 #ffffff59,0 3px 5px rgb(var(--shade) / .13),0 10px 19px -6px rgb(var(--shade) / .4)
+ }
+}
+:is(header,.heading,.tools,dialog,#hero,article,.leaflet-popup-content) :is(button,.pill):active{
+ transform:translateY(1px) scale(.98);box-shadow:inset 0 2px 4px #002e2826,0 1px 3px #00372d24
+}
+@media(max-width:760px){
+ article a{border-radius:5vw}
+ article img{box-shadow:0 2px 3px #00372d14,0 7px 12px -5px #00372d50}
+}
+@media(prefers-reduced-motion:reduce){
+ button,.pill,article img,#guide img{transition:none!important;transform:none!important}
+}
