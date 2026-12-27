@@ -55,7 +55,7 @@ export async function addRooms({ sdk, contact }) {
 <div class="rm"><b>${esc(r.name)}</b>${r.price ? `<div class="pr">${esc(money(r.price, r.currency))} <small>/ night</small></div>` : ''}
 <div class="meta">${r.guests ? '👤 Up to ' + esc(r.guests) + ' guest' + (r.guests > 1 ? 's' : '') : ''}</div>
 ${(r.amenities || []).length ? `<div class="am">${r.amenities.map(a => `<span>${esc(a)}</span>`).join('')}</div>` : ''}
-<div class="acts">${r.sweep ? `<button type="button" class="see" data-see="${i}">👁 See it</button>` : ''}<button type="button" class="bk" data-bk="${i}">📅 Book</button></div></div>`).join('');
+<div class="acts">${r.sweep && sdk ? `<button type="button" class="see" data-see="${i}">👁 See it</button>` : ''}<button type="button" class="bk" data-bk="${i}">📅 Book</button></div></div>`).join('');
   document.body.append(btn, panel);
   // Sit below the Location button when there is one.
   const place = () => { const loc = document.getElementById('tour-location'); const top = loc && !loc.hidden ? 174 : 124, m = matchMedia('(max-width:620px)').matches ? -12 : 0; btn.style.top = (top + m) + 'px'; panel.style.top = (top + m + 50) + 'px'; panel.style.maxHeight = `calc(100vh - ${top + m + 70}px)`; };

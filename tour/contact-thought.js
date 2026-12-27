@@ -1,5 +1,5 @@
 import {PROPERTY as P} from './property.js';
-import {money} from './rooms.js?v=2';
+import {money} from './rooms.js?v=3';
 import * as THREE from 'three';
 
 // Contact details already supplied in this tour's property settings.
@@ -411,7 +411,8 @@ class TourChat{
     const f=this.book,e=this.q('.tc-est'),r=this.rooms.find(x=>x.name===f.room.value);
     const n=f.from.value&&f.to.value>f.from.value?Math.round((new Date(f.to.value)-new Date(f.from.value))/864e5):0;
     e.hidden=!(r&&r.price);if(e.hidden)return;
-    e.textContent=n?`${n} night${n>1?'s':''} × ${money(r.price,r.currency)} = about ${money(r.price*n,r.currency)}`:`${money(r.price,r.currency)} per night. Pick your dates to see the total.`;
+    const momo=(r.currency||'UGX')==='UGX'?' Pay after the owner accepts.':'';
+    e.textContent=n?`${n} night${n>1?'s':''} × ${money(r.price,r.currency)} = ${money(r.price*n,r.currency)}.${momo}`:`${money(r.price,r.currency)} per night. Pick your dates to see the total.`;
   }
   // After a booking request: offer to send the same request on WhatsApp too.
   handoff(b,name){

@@ -42,8 +42,8 @@ body #meraki:not(.small){bottom:calc(max(14px,env(safe-area-inset-bottom)) + 52p
 import * as THREE from 'three';
 import { stage } from './meraki-stage.js?v=pinned1';
 import { KioInteraction } from './kio-interaction.js';
-import { ContactThought } from './contact-thought.js?v=momo1';
-import { addRooms } from './rooms.js?v=2';
+import { ContactThought } from './contact-thought.js?v=momo2';
+import { addRooms } from './rooms.js?v=3';
 import { addShareButton } from './share-tour.js?v=1';
 import { addLocationButton } from './location-pin.js?v=2';
 
@@ -209,6 +209,8 @@ if(REEL_AUTO)document.body.classList.add('reel-mode');
    $('start').remove();
    if(P.location&&P.aerialIntro!==false&&!REEL_AUTO)await playAerial({...P.location,name:P.propertyName});
    document.body.classList.add('started');greet();
+   // Prices and booking also work without the Matterport SDK.
+   if(!REEL_AUTO)addRooms({sdk:null,contact:contactThought});
   };
  }
 })();

@@ -4,9 +4,10 @@ import w from './worker.js';
 export const mtn = { reqs: new Map(), prompts: 0, mode: '' };
 const real = globalThis.fetch;
 export const fakeFetch = async (u, o = {}) => {
-  u = String(u); if (!u.startsWith('https://mtn.test')) return real(u, o);
+  u = String(u); if (u.startsWith('https://cat.test')) { if (mtn.cat === 'down') throw Error('x'); return Response.json({ spaces: [{ name: 'Matwale Airbnb', number: '0771405271', rooms: [{ name: 'Whole home', price: 150000, currency: 'UGX' }, { name: 'Dollar room', price: 50, currency: 'USD' }] }] }); }
+  if (!u.startsWith('https://mtn.test')) return real(u, o);
   const h = o.headers || {};
-  if (u.endsWith('/collection/token/')) { assert.equal(h['X-Target-Environment'], 'mtnuganda'); return mtn.mode === 'login-down' ? new Response('{}', { status: 401 }) : Response.json({ access_token: 'T', expires_in: mtn.mode === 'short' ? 1 : 1 }); }
+  if (u.endsWith('/collection/token/')) { assert.ok(h['X-Target-Environment']); return mtn.mode === 'login-down' ? new Response('{}', { status: 401 }) : Response.json({ access_token: 'T', expires_in: mtn.mode === 'short' ? 1 : 1 }); }
   if (o.method === 'POST') {
     const ref = h['X-Reference-Id'], b = JSON.parse(o.body);
     if (mtn.reqs.has(ref)) return new Response('{}', { status: 409 });
@@ -19,7 +20,7 @@ export const fakeFetch = async (u, o = {}) => {
   const r = mtn.reqs.get(u.split('/').pop()); return r ? Response.json(r) : new Response('{}', { status: 404 });
 };
 export const mkEnv = () => { const m = new Map(); return { m, RING: { get: async (k, t) => { const v = m.get(k); return v == null ? null : t === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => void m.set(k, v), delete: async k => void m.delete(k), list: async ({ prefix }) => ({ keys: [...m.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })) }) },
-  MOMO_BASE: 'https://mtn.test', MOMO_TARGET: 'mtnuganda', MOMO_CURRENCY: 'UGX', MOMO_NUMBERS: '0771405271', MOMO_SPACES: 'Matwale Airbnb', MOMO_SUBSCRIPTION_KEY: 's', MOMO_USER: 'u', MOMO_KEY: 'k' }; };
+  CATALOG_URL: 'https://cat.test', MOMO_BASE: 'https://mtn.test', MOMO_TARGET: 'mtnuganda', MOMO_CURRENCY: 'UGX', MOMO_NUMBERS: '0771405271', MOMO_SPACES: 'Matwale Airbnb', MOMO_SUBSCRIPTION_KEY: 's', MOMO_USER: 'u', MOMO_KEY: 'k' }; };
 if (process.argv[1]?.endsWith('momo.test.mjs')) {
   globalThis.fetch = fakeFetch;
   const N = '0771405271', key = 'a'.repeat(32); let env, ip = 0, n = 0;
@@ -40,5 +41,11 @@ if (process.argv[1]?.endsWith('momo.test.mjs')) {
   await t('visitor cannot set a price, or re-book / owner delete mid-payment', async () => { ip++; const c0 = 'visitorsetsprice0001'; await post('/api/send', { convo: c0, space: 'Matwale Airbnb', booking: { from: '2027-01-10', price: 1, state: 'accepted' } }); assert.equal((await post('/api/pay', { convo: c0, phone })).s, 409); const { c } = await booked(5000); await post('/api/pay', { convo: c, phone }); assert.equal((await post('/api/send', { convo: c, booking: { from: '2027-02-01' } })).s, 409); assert.equal((await post('/api/delete', { key, convo: c })).s, 409); assert.equal((await post('/api/decide', { key, convo: c, decision: 'accepted', amount: 600 })).s, 409); });
   await t('MTN down: nothing saved, can retry', async () => { const { c } = await booked(5000); mtn.mode = 'login-down'; const e = console.error; console.error = () => {}; assert.equal((await post('/api/pay', { convo: c, phone })).s, 502); console.error = e; mtn.mode = ''; assert.equal((await post('/api/pay', { convo: c, phone })).s, 200); assert.equal(mtn.prompts, 1); });
   await t('without MTN keys, bookings work exactly as before', async () => { env.MOMO_KEY = ''; const { d } = await booked(null); assert.equal(d.s, 200); assert.equal(d.pay, null); assert.match(d.thread.msgs.at(-1).text, /confirmed/); });
+  const ask = async (room, name = 'Ann', extra = {}, from = '2027-01-10', to = '2027-01-13') => { ip++; const c = 'quote' + String(++n).padStart(15, '0'); await post('/api/owner', { key }); const sent = await post('/api/send', { convo: c, space: 'Matwale Airbnb', name, booking: { from, to, room, quote: { total: 1 } } }); return { c, sent, d: await post('/api/decide', { key, convo: c, decision: 'accepted', ...extra }) }; };
+  await t('price comes from the dashboard: 3 nights x 150,000', async () => { const { c, sent, d } = await ask('Whole home'); assert.deepEqual(sent.thread.booking.quote, { nights: 3, price: 150000, total: 450000 }); assert.equal(d.pay.amount, 450000); await post('/api/pay', { convo: c, phone }); assert.equal(only().amount, '450000'); });
+  await t('owner can change the price, or accept without payment', async () => { assert.equal((await ask('Whole home', 'Ann', { amount: 400000 })).d.pay.amount, 400000); assert.equal((await ask('Whole home', 'Ann', { noPay: true })).d.pay, null); });
+  await t('no end date is one night; dollar or unknown rooms give no price', async () => { assert.equal((await ask('Whole home', 'Ann', {}, '2027-01-10', '')).d.pay.amount, 150000); assert.equal((await ask('Dollar room')).d.pay, null); assert.equal((await ask('Nope')).d.pay, null); });
+  await t('price list offline: booking still works, without a price', async () => { mtn.cat = 'down'; const { d } = await ask('Whole home'); mtn.cat = ''; assert.equal(d.s, 200); assert.equal(d.pay, null); });
+  await t('test mode: real guests never see a test payment, TEST bookings do', async () => { env.MOMO_TARGET = 'sandbox'; const a = (await ask('Whole home', 'Ann')).d; assert.equal(a.pay, null); assert.equal(a.momo, false); const b = (await ask('Whole home', 'TEST BOOKING 2')).d; assert.equal(b.pay.amount, 450000); assert.equal(b.pay.test, true); });
   console.log('All passed');
 }

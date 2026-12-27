@@ -2,7 +2,7 @@
 // Wakes an owner's phone with a web push when a tour visitor calls and the SpaceTwinz Calls app is closed.
 // Also keeps visitor texts and booking requests, readable only by the owner's phones (owner key).
 // Storage: one Workers KV namespace bound as RING. No secrets to configure: push keys are created on first use.
-import { momoOn, isTest, goodAmount, MIN, MAX, payPhone, getPay, showPay, startPay, checkPay, waiting } from './momo.js';
+import { momoOn, isTest, goodAmount, MIN, MAX, payPhone, quote, getPay, showPay, startPay, checkPay, waiting } from './momo.js';
 const ALLOWED = new Set(['https://markichat.github.io', 'https://spacetwinz.com', 'https://www.spacetwinz.com', 'https://tours.spacetwinz.com', 'http://localhost:8081', 'http://127.0.0.1:8081']);
 // Any https address on spacetwinz.com (e.g. tours.spacetwinz.com, app.spacetwinz.com) is ours too.
 const ours = o => ALLOWED.has(o) || /^https:\/\/([a-z0-9-]+\.)*spacetwinz\.com$/.test(o);
@@ -151,7 +151,7 @@ async function settle(env, number, t) {
   }
   return showPay(env, t, pay);
 }
-const forOwner = async (env, number, t) => ({ thread: t, pay: showPay(env, t, await getPay(env, number, t)), momo: momoOn(env, number, t.space), momoTest: isTest(env) });
+const forOwner = async (env, number, t) => ({ thread: t, pay: showPay(env, t, await getPay(env, number, t)), momo: momoOn(env, number, t.space, t.name), momoTest: isTest(env) });
 
 export default {
   async fetch(req, env) {
@@ -200,13 +200,15 @@ export default {
           const guests = Math.max(0, Math.min(999, parseInt(bk.guests) || 0));
           const room = clip(bk.room, 60);
           t.booking = { from, to, guests, room, state: 'pending', at: Date.now() };
+          const q = await quote(env, number, t.space, room, from, to);
+          if (q) t.booking.quote = q;
           msg.booking = { from, to, guests, room };
         }
         t.msgs.push(msg); t.unread = (t.unread || 0) + 1;
         await saveThread(env, number, t);
         const who = t.name || 'A visitor';
         const title = bk ? '📅 Booking request from ' + who : '💬 ' + who + (t.space ? ' · ' + t.space : '');
-        const body = bk ? ((t.booking.room ? t.booking.room + ' · ' : '') + from + (t.booking.to ? ' → ' + t.booking.to : '') + (t.booking.guests ? ' · ' + t.booking.guests + ' guests' : '') + (text ? ' · ' + text : '')).slice(0, 180) : text.slice(0, 180);
+        const body = bk ? ((t.booking.room ? t.booking.room + ' · ' : '') + from + (t.booking.to ? ' → ' + t.booking.to : '') + (t.booking.guests ? ' · ' + t.booking.guests + ' guests' : '') + (t.booking.quote ? ' · UGX ' + t.booking.quote.total.toLocaleString('en-US') : '') + (text ? ' · ' + text : '')).slice(0, 180) : text.slice(0, 180);
         const sent = await alertOwner(env, number, { type: 'msg', title, body, convo, at: String(Date.now()) });
         return json(origin, 200, { ok: true, alerted: sent, thread: forVisitor(t, await settle(env, number, t)) });
       }
@@ -219,7 +221,7 @@ export default {
         const t = await env.RING.get('chat:' + number + ':' + b.convo, 'json');
         if (!t) return json(origin, 404, { error: 'Booking not found' });
         if (t.booking?.state !== 'accepted' || !t.booking.price) return json(origin, 409, { error: 'The owner has not asked for payment on this booking' });
-        if (!momoOn(env, number, t.space)) return json(origin, 503, { error: 'MoMo payment is not available right now' });
+        if (!momoOn(env, number, t.space, t.name)) return json(origin, 503, { error: 'MoMo payment is not available right now' });
         if (!!t.booking.test !== isTest(env)) return json(origin, 409, { error: 'This booking was a test. Please send a new request.' });
         // Each try makes a phone buzz, so keep them few: per visitor, and per phone being asked.
         if (await limited(env, 'pay:' + ip, 6) || await limited(env, 'payto:' + phone, 4)) return json(origin, 429, { error: 'Too many tries. Wait 10 minutes.' });
@@ -308,8 +310,10 @@ export default {
           if (!t.booking) return json(origin, 400, { error: 'No booking request here' });
           const ok = b.decision === 'accepted';
           if (t.booking.state !== 'pending') return json(origin, 409, { error: 'You already answered this booking' });
+          // The listed price is used unless the owner types another one, or chooses to accept without payment.
+          if (ok && b.amount == null && !b.noPay && t.booking.quote && momoOn(env, number, t.space, t.name)) b.amount = t.booking.quote.total;
           if (b.amount != null && ok) {
-            if (!momoOn(env, number, t.space)) return json(origin, 400, { error: 'MoMo payment is not set up for this space' });
+            if (!momoOn(env, number, t.space, t.name)) return json(origin, 400, { error: 'MoMo payment is not set up for this space' });
             if (!goodAmount(b.amount)) return json(origin, 400, { error: `Enter a whole amount from ${MIN.toLocaleString('en-US')} to ${MAX.toLocaleString('en-US')}` });
             Object.assign(t.booking, { price: b.amount, currency: env.MOMO_CURRENCY, test: isTest(env) });
           }

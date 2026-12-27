@@ -7,7 +7,8 @@
 // Until all three secrets exist, payments stay off and bookings work exactly as before.
 const list = s => String(s || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
 export const isTest = env => env.MOMO_TARGET === 'sandbox';
-export const momoOn = (env, number, space) => !!(env.MOMO_BASE && env.MOMO_TARGET && env.MOMO_CURRENCY && env.MOMO_SUBSCRIPTION_KEY && env.MOMO_USER && env.MOMO_KEY)
+// While MTN is in test mode, only bookings under a name starting with "TEST" can use it, so real guests never see a test payment.
+export const momoOn = (env, number, space, name) => (!isTest(env) || /^test\b/i.test(String(name || '').trim())) && !!(env.MOMO_BASE && env.MOMO_TARGET && env.MOMO_CURRENCY && env.MOMO_SUBSCRIPTION_KEY && env.MOMO_USER && env.MOMO_KEY)
   && list(env.MOMO_NUMBERS).includes(number) && list(env.MOMO_SPACES).includes(String(space || '').trim().toLowerCase());
 
 export const MIN = 500, MAX = 5000000;
@@ -16,6 +17,21 @@ export function payPhone(p) {
   const d = String(p || '').replace(/\D/g, '');
   const n = /^0\d{9}$/.test(d) ? '256' + d.slice(1) : d;
   return /^256[37]\d{8}$/.test(n) ? n : '';
+}
+
+// The price of a stay, from the rooms set in the dashboard (never from the visitor's browser).
+const CATALOG = 'https://tours.spacetwinz.com/spaces.json';
+export async function quote(env, number, space, room, from, to) {
+  try {
+    const r = await fetch((env.CATALOG_URL || CATALOG) + '?t=' + Math.floor(Date.now() / 60000), { signal: AbortSignal.timeout(4000) });
+    const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+    const s = ((await r.json()).spaces || []).find(x => String(x.number || '').replace(/\D/g, '') === number && same(x.name, space));
+    const rm = (s?.rooms || []).find(x => same(x.name, room));
+    if (!rm || (rm.currency || 'UGX') !== 'UGX' || !(rm.price > 0)) return null;
+    const nights = to ? Math.round((Date.parse(to) - Date.parse(from)) / 864e5) : 1;
+    const total = Math.round(rm.price * nights);
+    return nights >= 1 && nights <= 365 && goodAmount(total) ? { nights, price: rm.price, total } : null;
+  } catch { return null; } // no price is better than a wrong price
 }
 
 let cached = null;
