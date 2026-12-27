@@ -196,6 +196,11 @@ function valid(spaces){
 async function run(req,env){
  const url=new URL(req.url),p=url.pathname,db=env.CATALOG;
  const asset=path=>env.ASSETS.fetch(new URL(path,url.origin));
+ if(url.hostname==='spacetwinz.com'){
+   url.protocol='https:';
+   url.hostname='www.spacetwinz.com';
+   return Response.redirect(url.href,301);
+ }
  if(url.hostname==='www.spacetwinz.com'){
    if(p==='/'||p==='/index.html'){
      const home=await asset('/discover/');
