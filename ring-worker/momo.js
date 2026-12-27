@@ -21,16 +21,21 @@ export function payPhone(p) {
 
 // The price of a stay, from the rooms set in the dashboard (never from the visitor's browser).
 const CATALOG = 'https://tours.spacetwinz.com/spaces.json';
-export async function quote(env, number, space, room, from, to) {
+export async function quote(env, number, space, room, from, to, tour = '') {
+  const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  const nights = to ? Math.round((Date.parse(to) - Date.parse(from)) / 864e5) : 1;
+  const make = price => { const total = Math.round(price * nights); return nights >= 1 && nights <= 365 && goodAmount(total) ? { nights, price, total } : null; };
+  // Prices the owner set in their app.
+  // Today's tour sends only the space's name, and no room when it has none listed.
+  const all = (await env.RING.get('prices:' + number, 'json')) || {};
+  const mine = (tour ? all[tour] : Object.values(all).find(x => same(x.space, space)))?.rooms;
+  if (mine?.length) { const r = mine.find(x => same(x.name, room)) || (!room && mine.length === 1 ? mine[0] : null); return r ? make(r.price) : null; }
   try {
     const r = await fetch((env.CATALOG_URL || CATALOG) + '?t=' + Math.floor(Date.now() / 60000), { signal: AbortSignal.timeout(4000) });
-    const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
     const s = ((await r.json()).spaces || []).find(x => String(x.number || '').replace(/\D/g, '') === number && same(x.name, space));
     const rm = (s?.rooms || []).find(x => same(x.name, room));
     if (!rm || (rm.currency || 'UGX') !== 'UGX' || !(rm.price > 0)) return null;
-    const nights = to ? Math.round((Date.parse(to) - Date.parse(from)) / 864e5) : 1;
-    const total = Math.round(rm.price * nights);
-    return nights >= 1 && nights <= 365 && goodAmount(total) ? { nights, price: rm.price, total } : null;
+    return make(rm.price);
   } catch { return null; } // no price is better than a wrong price
 }
 

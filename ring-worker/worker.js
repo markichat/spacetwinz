@@ -119,6 +119,7 @@ async function isOwner(env, number, key) {
 // ---- texts and booking requests ----
 const clip = (s, n) => String(s || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, n);
 const goodConvo = c => typeof c === 'string' && /^[a-z0-9]{16,40}$/.test(c);
+const goodTour = t => typeof t === 'string' && /^[A-Za-z0-9]{6,20}$/.test(t);
 const goodDate = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '';
 async function alertOwner(env, number, data) {
   const list = (await env.RING.get('subs:' + number, 'json')) || [];
@@ -132,10 +133,10 @@ async function saveThread(env, number, t) {
   await env.RING.put('chat:' + number + ':' + t.convo, JSON.stringify(t), { expirationTtl: 90 * 86400 });
   const inbox = ((await env.RING.get('inbox:' + number, 'json')) || []).filter(x => x.convo !== t.convo);
   const last = t.msgs[t.msgs.length - 1];
-  inbox.unshift({ convo: t.convo, name: t.name, contact: t.contact, space: t.space, last: last ? clip(last.text, 90) : '', from: last?.from || '', at: t.updated, unread: t.unread || 0, booking: t.booking?.state || '' });
+  inbox.unshift({ convo: t.convo, name: t.name, contact: t.contact, space: t.space, last: last ? clip(last.text, 90) : '', from: last?.from || '', at: t.updated, unread: t.unread || 0, booking: t.booking ? (t.booking.paid ? 'paid' : t.booking.state) : '', dates: t.booking ? [t.booking.from, t.booking.to] : null, total: t.booking?.price || t.booking?.quote?.total || 0 });
   await env.RING.put('inbox:' + number, JSON.stringify(inbox.slice(0, 60)));
 }
-const forVisitor = (t, pay = null) => ({ convo: t.convo, msgs: t.msgs, booking: t.booking || null, seen: t.seen || 0, pay });
+const forVisitor = (t, pay = null) => ({ convo: t.convo, space: t.space || '', msgs: t.msgs, booking: t.booking || null, seen: t.seen || 0, pay });
 // ---- MTN MoMo: refresh a waiting payment, and tell both phones once when it settles ----
 const cash = (n, cur) => cur + ' ' + Number(n).toLocaleString('en-US');
 async function settle(env, number, t) {
@@ -165,6 +166,12 @@ export default {
         if (!validNumber(n)) return json(origin, 400, { error: 'Bad number' });
         // Tour badge: the owner's last Booked / Available choice, even while their app is closed.
         if (url.pathname === '/api/status') return json(origin, 200, (await env.RING.get('status:' + n, 'json')) || { status: '' });
+        // Prices per night, set by the owner in their app.
+        if (url.pathname === '/api/prices') {
+          const tour = url.searchParams.get('tour');
+          if (!goodTour(tour)) return json(origin, 400, { error: 'Bad tour' });
+          return json(origin, 200, { rooms: (await env.RING.get('prices:' + n, 'json'))?.[tour]?.rooms || [] });
+        }
         // A visitor reads their own conversation (the long random conversation id is their pass).
         if (url.pathname === '/api/thread') {
           const c = url.searchParams.get('convo');
@@ -192,6 +199,11 @@ export default {
         const t = (await env.RING.get(key, 'json')) || { convo, msgs: [], unread: 0, created: Date.now() };
         if (bk && (await getPay(env, number, t))?.state === 'pending') return json(origin, 409, { error: 'Finish the MoMo payment on your phone first' });
         t.space = clip(b.space, 60) || t.space || '';
+        if (goodTour(b.tour)) {
+          t.tour = b.tour;
+          const known = (await env.RING.get('prices:' + number, 'json'))?.[b.tour]?.space; // the owner's own name for this space
+          if (known) t.space = known;
+        }
         t.name = clip(b.name, 40) || t.name || '';
         t.contact = clip(b.contact, 30) || t.contact || '';
         const msg = { id: crypto.randomUUID().slice(0, 8), from: 'visitor', text, at: Date.now() };
@@ -200,7 +212,7 @@ export default {
           const guests = Math.max(0, Math.min(999, parseInt(bk.guests) || 0));
           const room = clip(bk.room, 60);
           t.booking = { from, to, guests, room, state: 'pending', at: Date.now() };
-          const q = await quote(env, number, t.space, room, from, to);
+          const q = await quote(env, number, t.space, room, from, to, t.tour);
           if (q) t.booking.quote = q;
           msg.booking = { from, to, guests, room };
         }
@@ -282,6 +294,24 @@ export default {
         const st = { status: b.status === 'booked' ? 'booked' : 'available', until: b.status === 'booked' ? goodDate(b.until) : '', at: Date.now() };
         await env.RING.put('status:' + number, JSON.stringify(st));
         return json(origin, 200, { ok: true, ...st });
+      }
+      // The owner sets the price per night of each room or space.
+      if (url.pathname === '/api/prices') {
+        const all = (await env.RING.get('prices:' + number, 'json')) || {};
+        if (b.tour != null) {
+          if (!goodTour(b.tour) || !Array.isArray(b.rooms) || b.rooms.length > 30) return json(origin, 400, { error: 'Check the prices' });
+          const rooms = [], names = new Set();
+          for (const r of b.rooms) {
+            const name = clip(r?.name, 60), price = r?.price;
+            if (!name || names.has(name.toLowerCase())) return json(origin, 400, { error: 'Give every room its own name' });
+            if (!goodAmount(price)) return json(origin, 400, { error: `${name}: enter a price from ${MIN.toLocaleString('en-US')} to ${MAX.toLocaleString('en-US')}` });
+            names.add(name.toLowerCase()); rooms.push({ name, price });
+          }
+          if (rooms.length) all[b.tour] = { space: clip(b.space, 60), rooms }; else delete all[b.tour];
+          if (Object.keys(all).length > 60) return json(origin, 400, { error: 'Too many spaces' });
+          await env.RING.put('prices:' + number, JSON.stringify(all));
+        }
+        return json(origin, 200, { ok: true, prices: all });
       }
       if (url.pathname === '/api/inbox') return json(origin, 200, { ok: true, inbox: (await env.RING.get('inbox:' + number, 'json')) || [] });
       if (['/api/open', '/api/reply', '/api/decide', '/api/delete'].includes(url.pathname)) {

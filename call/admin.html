@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#000000">
-<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="icon-192.png?v=2">
 <title>SpaceTwinz Control</title>
-<link rel="stylesheet" href="app.css?v=11">
+<link rel="stylesheet" href="app.css?v=13">
 <style>
 main.dash{max-width:1100px}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
@@ -18,7 +18,7 @@ main.dash{max-width:1100px}
 .bar h2{margin:0;flex:1;font-size:18px}
 .bar button{min-height:44px;padding:0 18px;font-size:14px}
 table{width:100%;border-collapse:collapse;font-size:14px}
-th{text-align:left;color:var(--muted);font-weight:600;font-size:12px;letter-spacing:.4px;text-transform:uppercase;padding:8px 10px;border-bottom:1px solid #ffffff1a}
+th{text-align:left;color:var(--muted);font-weight:600;font-size:12px;letter-spacing:.4px;text-transform:uppercase;padding:8px 10px;border-bottom:1px solid #00372d26}
 td{padding:12px 10px;border-bottom:1px solid #ffffff12;vertical-align:middle}
 td small{display:block;color:var(--muted);font-size:12px}
 .pill{display:inline-flex;align-items:center;gap:6px;border-radius:14px;padding:3px 10px;font-weight:700;font-size:12px;background:#ffffff14;color:#cfe6e3;white-space:nowrap}
@@ -46,91 +46,81 @@ dialog h2{margin:0 0 12px}
 .dirty{color:var(--gold);font-weight:700}
 #reelstage{position:fixed;inset:0;z-index:100;background:#000}#reelstage[hidden]{display:none}
 #reelstage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-#reelmsg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#0b2e33f0;color:#fff;padding:18px 22px;border-radius:18px;font-weight:600;text-align:center;max-width:80vw}
+#reelmsg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#00372d;color:#fff;padding:18px 22px;border-radius:18px;font-weight:600;text-align:center;max-width:80vw}
 #reelmsg[hidden]{display:none}
 .reelbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.reelbar h2{flex:1;margin:0}
-.reelbar select{min-height:44px;border-radius:14px;border:2px solid #ffffff22;background:#06222e;color:var(--text);padding:0 10px;font:600 14px inherit}
+.reelbar select{min-height:44px;border-radius:14px;border:2px solid #ffffff22;background:#06222e;color:var(--text);padding:0 10px;font:600 14px Outfit,system-ui,sans-serif}
 .acts .reel{background:#f2b33d;color:#06222e}
 @media(max-width:760px){.tiles{grid-template-columns:repeat(2,1fr)}thead{display:none}tr{display:block;background:#ffffff08;border-radius:16px;margin-bottom:10px;padding:6px}td{display:block;border:0;padding:6px 10px}.acts{justify-content:flex-start}}
 
-/* Black & white dashboard theme (the owner app keeps its own colours). */
-:root{--bg:#000;--panel:#111;--teal:#fff;--text:#fff;--muted:#9a9a9a;--gold:#fff}
-body{background:#000}
-header small{color:#bdbdbd}
-.card,.tile,dialog{background:#111;border:1px solid #262626}
-.tile b{color:#fff}
-th{color:#8c8c8c;border-bottom-color:#2a2a2a}td{border-bottom-color:#1f1f1f}
-input,select,.reelbar select{background:#000!important;border:1px solid #3a3a3a!important;color:#fff!important}
-input:focus,select:focus{border-color:#fff!important}
-button,.btn{background:#fff;color:#000}
-.soft{background:#1f1f1f;color:#fff;border:1px solid #333}
-.soft:hover{background:#2a2a2a}
-.acts .reel{background:#000;color:#fff;border:1px solid #fff}
-.decline{background:#fff;color:#000;border:1px solid #fff}
-.pill{background:#1c1c1c;color:#e6e6e6;border:1px solid #333}
-.pill i{background:#777}
-.pill.available{background:#1c1c1c;color:#fff;border-color:#fff}
-.pill.booked{background:#fff;color:#000;border-color:#fff}
-.mono{color:#fff}.none{color:#bdbdbd;font-style:italic}
-.dirty{color:#fff;text-decoration:underline}
-#reelmsg{background:#111;border:1px solid #333}
-footer{color:#6f6f6f}
-header img{filter:grayscale(1) brightness(1.15)}
-td small a{color:#fff!important}
+/* Space Twinz website colours */
+.card,.tile,dialog{border:0}.card{background:var(--cream)}#library{background:#fff;padding-inline:0}
+.tile b{font-size:38px;letter-spacing:-.03em}.tile span{color:#1f4a40;font-weight:600}
+.tile:nth-child(1){background:var(--ink);color:#fff}.tile:nth-child(1) span{color:#d5f3ea}.tile:nth-child(2){background:#c9f8ea}.tile:nth-child(3){background:#ffe3a0}.tile:nth-child(4){background:#ffd8c8}
+#reelcard{background:#ffe3a0}
+th{border-bottom-color:#00372d26}td{border-bottom-color:#00372d17}
+input,select,.reelbar select{background:#fff;border:2px solid #00372d2e;color:var(--ink)}
+.pill{background:#fff;color:var(--ink)}.pill i{background:#8aa39b}.pill.on i{background:#00a681}.pill.busy i{background:var(--sun)}
+.pill.available{background:var(--mint);color:#002e28}.pill.booked{background:var(--coral);color:#002e28}
+.acts .reel{background:var(--sun);color:#002e28}
+.mono{color:var(--ink);white-space:nowrap}.none{color:var(--muted)}.dirty{color:#9b2c12}
+#reelmsg{background:var(--ink)}
+dialog{background:#fff}dialog::backdrop{background:#001e1999}
+@media(max-width:760px){tr{background:#fff}}
 
 /* Spaces library (Matterport-style) */
 .lib{padding:18px 18px 20px}
 .libtop{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
 .libtop h2{margin:0;flex:1 1 auto;font-size:22px}.libtop .count{font-size:14px;color:var(--muted);font-weight:600;margin-left:6px}
-.libsearch{flex:2 1 220px}.libsearch input{min-height:42px;font:500 15px 'Segoe UI',system-ui,sans-serif;border-radius:22px;padding:0 16px}
-#libsort{min-height:42px;border-radius:22px;padding:0 12px;font:600 14px 'Segoe UI',system-ui,sans-serif}
+.libsearch{flex:2 1 220px}.libsearch input{min-height:42px;font:500 15px Outfit,system-ui,sans-serif;border-radius:22px;padding:0 16px}
+#libsort{min-height:42px;border-radius:22px;padding:0 12px;font:600 14px Outfit,system-ui,sans-serif}
 .libview{display:flex;gap:4px}.libview button{min-height:42px;width:44px;padding:0;font-size:18px;border-radius:12px}
-.libview button.on{background:#fff;color:#000}
+.libview button.on{background:var(--mint);color:#002e28}
 #libadd{min-height:42px;padding:0 18px;font-size:14px}
 .libbody{display:grid;grid-template-columns:190px 1fr;gap:18px}
 .folders{display:flex;flex-direction:column;gap:2px}
-.folders button{justify-content:space-between;min-height:38px;padding:0 12px;border-radius:10px;background:transparent;color:#cfcfcf;font:600 14px 'Segoe UI',system-ui,sans-serif;border:0;width:100%}
-.folders button:hover{background:#1c1c1c}.folders button.on{background:#fff;color:#000}
-.folders button span{font-weight:500;opacity:.7}.folders hr{border:0;border-top:1px solid #262626;margin:8px 0}
-.folders .flabel{font-size:11px;letter-spacing:1.2px;color:#777;padding:6px 12px 2px;text-transform:uppercase}
+.folders button{justify-content:space-between;min-height:38px;padding:0 12px;border-radius:10px;background:transparent;color:var(--ink);font:600 14px Outfit,system-ui,sans-serif;border:0;width:100%}
+.folders button:hover{background:var(--cream)}.folders button.on{background:var(--mint);color:#002e28}
+.folders button span{font-weight:500;opacity:.7}.folders hr{border:0;border-top:1px solid #00372d1f;margin:8px 0}
+.folders .flabel{font-size:11px;letter-spacing:1.2px;color:var(--muted);padding:6px 12px 2px;text-transform:uppercase}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;align-content:start}
-.sp{position:relative;background:#0a0a0a;border:1px solid #262626;border-radius:14px;overflow:visible;display:flex;flex-direction:column;transition:border-color .15s,transform .15s}
-.sp:hover{border-color:#6a6a6a;transform:translateY(-2px)}
-.sp .thumb{position:relative;display:block;aspect-ratio:16/9;background:#1a1a1a center/cover no-repeat;border-radius:13px 13px 0 0;overflow:hidden}
+.sp{position:relative;background:var(--cream);border:0;border-radius:20px;overflow:visible;display:flex;flex-direction:column;transition:border-color .15s,transform .15s}
+.sp:hover{transform:translateY(-2px)}
+.sp .thumb{position:relative;display:block;aspect-ratio:16/9;background:#dff7f0 center/cover no-repeat;border-radius:20px 20px 0 0;overflow:hidden}
 .sp:has(.menu:not([hidden])){z-index:6}
-.grid.list .sp .thumb{border-radius:13px 0 0 13px}
+.grid.list .sp .thumb{border-radius:20px 0 0 20px}
 .sp .thumb img{width:100%;height:100%;object-fit:cover;display:block}
-.sp .b3d{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.65);color:#fff;font:800 11px 'Segoe UI',system-ui,sans-serif;letter-spacing:1px;padding:4px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.35)}
-.sp .st{position:absolute;right:10px;top:10px;font:700 11px 'Segoe UI',system-ui,sans-serif;padding:4px 9px;border-radius:12px;background:rgba(0,0,0,.65);color:#fff;border:1px solid rgba(255,255,255,.35)}
-.sp .st.booked{background:#fff;color:#000}
+.sp .b3d{position:absolute;left:10px;top:10px;background:#00372de0;color:#fff;font:800 11px Outfit,system-ui,sans-serif;letter-spacing:1px;padding:4px 8px;border-radius:7px;border:0}
+.sp .st{position:absolute;right:10px;top:10px;font:700 11px Outfit,system-ui,sans-serif;padding:4px 9px;border-radius:12px;background:var(--mint);color:#002e28;border:0}
+.sp .st.booked{background:var(--coral);color:#002e28}
 .sp .info{padding:11px 12px 12px;display:grid;grid-template-columns:1fr auto;gap:2px 8px}
-.sp .nm{font-weight:700;font-size:15px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sp .meta{grid-column:1;font-size:12.5px;color:#9a9a9a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sp .more{grid-row:1/3;grid-column:2;align-self:center;min-height:34px;width:34px;padding:0;border-radius:50%;background:transparent;color:#fff;border:1px solid #333;font-size:18px;line-height:1}
-.sp .more:hover{background:#1f1f1f}
-.menu{position:absolute;right:10px;top:calc(100% - 8px);z-index:7;background:#fff;color:#000;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.6);padding:6px;min-width:190px;display:flex;flex-direction:column}
+.sp .nm{font-weight:700;font-size:17px;letter-spacing:-.02em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp .meta{grid-column:1;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp .more{grid-row:1/3;grid-column:2;align-self:center;min-height:34px;width:34px;padding:0;border-radius:50%;background:#fff;color:var(--ink);border:0;font-size:18px;line-height:1}
+.sp .more:hover{background:var(--mint)}
+.menu{position:absolute;right:10px;top:calc(100% - 8px);z-index:7;background:#fff;color:var(--ink);border-radius:12px;box-shadow:0 12px 30px #00372d40;padding:6px;min-width:190px;display:flex;flex-direction:column}
 .menu[hidden]{display:none}
-.menu a,.menu button{display:flex;justify-content:flex-start;gap:10px;min-height:38px;padding:0 12px;border-radius:8px;background:transparent;color:#000;font:600 14px 'Segoe UI',system-ui,sans-serif;text-decoration:none;border:0;width:100%}
-.menu a:hover,.menu button:hover{background:#eee}
+.menu a,.menu button{display:flex;justify-content:flex-start;gap:10px;min-height:38px;padding:0 12px;border-radius:8px;background:transparent;color:var(--ink);font:600 14px Outfit,system-ui,sans-serif;text-decoration:none;border:0;width:100%}
+.menu a:hover,.menu button:hover{background:var(--cream)}
 .grid.list{grid-template-columns:1fr;gap:8px}
 .grid.list .sp{flex-direction:row;align-items:center}
 .grid.list .sp .thumb{width:150px;flex:none;aspect-ratio:16/9}
 .grid.list .sp .info{flex:1;padding:8px 14px}
 .grid.list .sp .b3d{display:none}.grid.list .menu{top:calc(100% - 4px)}
-.libempty{grid-column:1/-1;color:#9a9a9a;padding:30px;text-align:center;border:1px dashed #333;border-radius:14px}
-dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:600 16px 'Segoe UI',system-ui,sans-serif}
+.libempty{grid-column:1/-1;color:var(--muted);padding:30px;text-align:center;border:1px dashed #00372d55;border-radius:14px}
+dialog select{width:100%;min-height:50px;border-radius:14px;padding:0 12px;font:600 16px Outfit,system-ui,sans-serif}
 @media(max-width:760px){.libbody{grid-template-columns:1fr}.folders{flex-direction:row;overflow-x:auto;gap:6px}.folders button{width:auto;white-space:nowrap;gap:8px}.folders hr,.folders .flabel{display:none}.grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}}
-.sp .web-action,#rows .web-action{grid-column:1/-1;margin-top:9px;background:#78f4d4;color:#002e28;font-size:14px;line-height:1.2;padding:10px 8px;min-height:42px;white-space:normal;border:1px solid #78f4d4;border-radius:12px;cursor:pointer}
-.sp .web-action[aria-pressed=true],#rows .web-action[aria-pressed=true]{background:#143b33;color:#91f8dc}
+.sp .web-action,#rows .web-action{grid-column:1/-1;margin-top:9px;background:var(--mint);color:#002e28;font-size:14px;line-height:1.2;padding:10px 8px;min-height:42px;white-space:normal;border:0;border-radius:99px;cursor:pointer}
+.sp .web-action[aria-pressed=true],#rows .web-action[aria-pressed=true]{background:var(--ink);color:#fff}
 .sp .info{min-width:0;grid-template-columns:minmax(0,1fr) auto}
-#webbar:not([hidden]){display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px;margin:10px 0;background:#123a30;color:#fff;border-radius:12px}
+#webbar:not([hidden]){display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px;margin:10px 0;background:var(--ink);color:#fff;border-radius:12px}
 @media(max-width:520px){.grid.list .sp .thumb{width:26%}.grid.list .sp .info{padding:8px}}
 #lock[hidden],#resetdraft[hidden]{display:none}
-#webpublish,#publish,#keypick{background:#78f4d4;color:#002e28;white-space:normal}
+#webpublish,#publish,#keypick{background:var(--mint);color:#002e28;white-space:normal}
 #signout[hidden],#keypick[hidden]{display:none!important}</style>
 </head>
 <body>
-<header><img src="icon-192.png" alt=""><div><small>SPACETWINZ</small><h1>Control dashboard</h1></div></header>
+<header><img src="icon-192.png?v=2" alt=""><div><small>SPACETWINZ</small><h1>Control dashboard</h1></div></header>
 <main class="dash">
   <div class="tiles" aria-live="polite">
     <div class="tile"><b id="t-spaces">0</b><span>Spaces</span></div>

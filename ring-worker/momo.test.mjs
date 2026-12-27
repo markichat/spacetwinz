@@ -47,5 +47,17 @@ if (process.argv[1]?.endsWith('momo.test.mjs')) {
   await t('no end date is one night; dollar or unknown rooms give no price', async () => { assert.equal((await ask('Whole home', 'Ann', {}, '2027-01-10', '')).d.pay.amount, 150000); assert.equal((await ask('Dollar room')).d.pay, null); assert.equal((await ask('Nope')).d.pay, null); });
   await t('price list offline: booking still works, without a price', async () => { mtn.cat = 'down'; const { d } = await ask('Whole home'); mtn.cat = ''; assert.equal(d.s, 200); assert.equal(d.pay, null); });
   await t('test mode: real guests never see a test payment, TEST bookings do', async () => { env.MOMO_TARGET = 'sandbox'; const a = (await ask('Whole home', 'Ann')).d; assert.equal(a.pay, null); assert.equal(a.momo, false); const b = (await ask('Whole home', 'TEST BOOKING 2')).d; assert.equal(b.pay.amount, 450000); assert.equal(b.pay.test, true); });
+  await t('owner sets prices in the app; bookings use them, by tour', async () => {
+    await post('/api/owner', { key }); const T = 'Qvn1JgRygFw';
+    assert.equal((await post('/api/prices', { tour: T, rooms: [] })).s, 403);
+    for (const bad of [[{ name: '', price: 5000 }], [{ name: 'A', price: 0 }], [{ name: 'A', price: 1.5 }], [{ name: 'A', price: 5000 }, { name: 'a', price: 6000 }]]) assert.equal((await post('/api/prices', { key, tour: T, space: 'Matwale Airbnb', rooms: bad })).s, 400);
+    const d = await post('/api/prices', { key, tour: T, space: 'Matwale Airbnb', rooms: [{ name: 'Whole place', price: 90000 }] }); assert.equal(d.prices[T].rooms[0].price, 90000);
+    const pub = await (await w.fetch(new Request(`https://x/api/prices?number=${N}&tour=${T}`), env)).json(); assert.deepEqual(pub.rooms, [{ name: 'Whole place', price: 90000 }]);
+    ip++; const c = 'ownerprice0000000001'; const s1 = await post('/api/send', { convo: c, tour: T, space: 'Fake name', name: 'Ann', booking: { from: '2027-01-10', to: '2027-01-12', room: 'whole place' } });
+    assert.equal(s1.thread.booking.quote.total, 180000); assert.equal(s1.thread.space, 'Matwale Airbnb');
+    const a = await post('/api/decide', { key, convo: c, decision: 'accepted' }); assert.equal(a.pay.amount, 180000);
+    const box = (await post('/api/inbox', { key })).inbox[0]; assert.equal(box.booking, 'accepted'); assert.equal(box.total, 180000);
+    assert.deepEqual((await post('/api/prices', { key, tour: T, rooms: [] })).prices, {});
+  });
   console.log('All passed');
 }

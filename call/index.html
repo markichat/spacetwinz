@@ -3,29 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b2e33">
+<meta name="theme-color" content="#ffffff">
 <meta name="description" content="SpaceTwinz Calls: receive video calls from visitors in your virtual tour.">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png?v=2">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>SpaceTwinz Calls</title>
-<link rel="stylesheet" href="app.css?v=11">
+<link rel="stylesheet" href="app.css?v=13">
 </head>
 <body>
-<header><img src="icon-192.png" alt=""><div><small>SPACETWINZ</small><h1>Calls for owners</h1></div></header>
+<header><img src="icon-192.png?v=2" alt=""><div><small>SPACETWINZ</small><h1>Calls for owners</h1></div></header>
 
 <main id="home">
+  <section class="card" aria-labelledby="bkhead" id="bookingcard">
+    <h2 id="bkhead">📅 Bookings <span class="badge" id="bkbadge" hidden></span></h2>
+    <p id="bknote">Booking requests from your tour appear here. Tap one to accept or decline.</p>
+    <ul class="inbox" id="bookings"></ul>
+  </section>
+  <section class="card" aria-labelledby="prhead" id="pricecard" hidden>
+    <h2 id="prhead">💰 Your prices</h2>
+    <p>Price per night in Uganda shillings. The total fills in by itself when you accept a booking.</p>
+    <div id="prices"></div>
+  </section>
   <section class="card" aria-labelledby="inhead" id="inboxcard">
-    <h2 id="inhead">Messages &amp; bookings <span class="badge" id="inbadge" hidden></span></h2>
-    <p id="innote">Texts and booking requests from visitors in your tour appear here.</p>
+    <h2 id="inhead">💬 Messages <span class="badge" id="inbadge" hidden></span></h2>
+    <p id="innote">Texts from visitors in your tour appear here.</p>
     <ul class="inbox" id="inbox"></ul>
     <div id="linkbox" hidden style="margin-top:12px">
       <p class="hint" style="margin-bottom:10px">This number’s messages are linked to another phone. On that phone open SpaceTwinz Calls, tap <b>Link another phone</b>, then type the 6-digit code here.</p>
       <div class="row"><input id="paircode" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="flex:2"><button class="soft" id="pairjoin" type="button">Link</button></div>
     </div>
   </section>
-  <section class="card" aria-labelledby="numhead">
+  <section class="card" id="numbercard" aria-labelledby="numhead">
     <h2 id="numhead">Your call number</h2>
     <p>Visitors in your virtual tour use this number to video call you.</p>
     <div class="number" id="number">…</div>
@@ -35,7 +45,7 @@
       <div class="row"><input id="own" inputmode="tel" maxlength="16" placeholder="e.g. 0771 405 271" style="flex:2"><button class="soft" id="saveown" type="button">Save</button></div>
     </details>
     <details style="margin-top:8px" id="pairdetails"><summary class="hint" style="cursor:pointer">Link another phone (to read messages there too)</summary>
-      <p class="hint" style="margin:10px 0">On your other phone, open SpaceTwinz Calls with the same number, then type this code under <b>Messages &amp; bookings</b>. It works for 10 minutes.</p>
+      <p class="hint" style="margin:10px 0">On your other phone, open SpaceTwinz Calls with the same number, then type this code under <b>Messages</b>. It works for 10 minutes.</p>
       <div class="number" id="paircodeshow" style="font-size:32px">······</div>
     </details>
   </section>
@@ -75,8 +85,10 @@
   <div class="row" id="tcontact" hidden><a class="btn soft" id="tcall" href="#">📞 Call</a><a class="btn soft" id="twa" href="#" target="_blank" rel="noopener">WhatsApp</a></div>
   <div class="card bookcard" id="tbook" hidden>
     <h2>📅 Booking request</h2><p id="tbookwhen"></p><p id="tbookstate" class="bstate"></p>
+    <p class="hint" id="tbooknote" style="margin-top:8px" hidden></p>
+    <a class="btn wide" id="tpaylink" href="#" target="_blank" rel="noopener" style="margin-top:12px" hidden>Send payment link on WhatsApp</a>
     <div id="tbookact">
-      <label class="check"><input type="checkbox" id="tmark" checked> <span id="tmarktext">Show my tour as Booked for these dates</span></label>
+      <label class="check"><input type="checkbox" id="tmark"> <span id="tmarktext">Show my tour as Booked for these dates</span></label>
       <div id="tpaybox" hidden style="margin-top:12px"><label for="tprice">Total to ask for by MTN MoMo (<span id="tcur">UGX</span>)</label><input id="tprice" inputmode="numeric" maxlength="11" placeholder="e.g. 150,000"><p class="hint" id="tpayhint"></p></div>
       <div class="row" style="margin-top:10px"><button class="decline" id="tdecline" type="button">Decline</button><button class="accept" id="taccept" type="button">Accept</button></div>
     </div>
@@ -249,7 +261,7 @@ $('saveown').onclick = () => {
   if (!validNumber(n)) return toast('Enter a phone number (7 to 12 digits)');
   disablePush(); number = n; fresh = false; store.set('st-call-number', number); $('number').textContent = formatNumber(number); $('own').value = '';
   toast('Your call number is now ' + formatNumber(number)); if (wantOnline) goOnline();
-  owner = false; $('inbox').innerHTML = ''; claim().then(ok => ok && loadInbox());
+  owner = false; $('inbox').innerHTML = $('bookings').innerHTML = ''; $('pricecard').hidden = true; claim().then(ok => { if (ok) { loadInbox(); loadPrices(); } });
 };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(number); toast('Number copied'); } catch { toast('Your number: ' + formatNumber(number)); } };
 $('share').onclick = async () => {
@@ -353,14 +365,19 @@ async function loadInbox() {
   if (!owner && !(await claim())) return;
   try {
     const { inbox } = await api('/api/inbox');
-    const unread = inbox.reduce((n, x) => n + (x.unread ? 1 : 0), 0);
-    $('inbadge').hidden = !unread; $('inbadge').textContent = unread + ' new';
-    $('innote').textContent = inbox.length ? '' : 'Texts and booking requests from visitors in your tour appear here.'; $('innote').hidden = !!inbox.length;
-    $('inbox').innerHTML = inbox.slice(0, 30).map(x => `<li><button type="button" data-c="${esc(x.convo)}" class="${x.unread ? 'unread' : ''}">
-      <span class="who">${x.booking ? '📅 ' : ''}${esc(x.name || 'Visitor')}${x.space ? ' <i>· ' + esc(x.space) + '</i>' : ''}</span>
+    const texts = inbox.filter(x => !x.booking), books = inbox.filter(x => x.booking).sort((a, b) => (b.booking === 'pending') - (a.booking === 'pending') || b.at - a.at);
+    const count = l => l.reduce((n, x) => n + (x.unread ? 1 : 0), 0), unread = count(inbox), waiting = books.filter(x => x.booking === 'pending').length;
+    $('inbadge').hidden = !count(texts); $('inbadge').textContent = count(texts) + ' new'; $('innote').hidden = !!texts.length;
+    $('bkbadge').hidden = !waiting; $('bkbadge').textContent = waiting + ' waiting'; $('bknote').hidden = !!books.length;
+    const TAG = { pending: '<b class="pend">Tap to answer</b>', accepted: '<b class="ok">Accepted</b>', paid: '<b class="ok">✅ Paid</b>', declined: 'Declined' };
+    $('bookings').innerHTML = books.slice(0, 30).map(x => `<li><button type="button" data-c="${esc(x.convo)}" class="${x.unread || x.booking === 'pending' ? 'unread' : ''}">
+      <span class="who">${esc(x.name || 'Visitor')}${x.space ? ' <i>· ' + esc(x.space) + '</i>' : ''}</span><span class="when">${ago(x.at)}</span>
+      <span class="last">${TAG[x.booking] || ''}${x.dates ? ' · ' + esc(niceDate(x.dates[0])) + (x.dates[1] ? ' → ' + esc(niceDate(x.dates[1])) : '') : ''}${x.total ? ' · ' + Number(x.total).toLocaleString('en-US') : ''}</span></button></li>`).join('');
+    $('inbox').innerHTML = texts.slice(0, 30).map(x => `<li><button type="button" data-c="${esc(x.convo)}" class="${x.unread ? 'unread' : ''}">
+      <span class="who">${esc(x.name || 'Visitor')}${x.space ? ' <i>· ' + esc(x.space) + '</i>' : ''}</span>
       <span class="when">${ago(x.at)}</span>
-      <span class="last">${x.booking === 'pending' ? '<b class="pend">Booking request</b> ' : x.booking === 'accepted' ? '<b class="ok">Booking confirmed</b> ' : ''}${x.from === 'owner' ? 'You: ' : ''}${esc(x.last)}</span></button></li>`).join('');
-    $('inbox').querySelectorAll('button').forEach(b => b.onclick = () => openThread(b.dataset.c));
+      <span class="last">${x.from === 'owner' ? 'You: ' : ''}${esc(x.last)}</span></button></li>`).join('');
+    document.querySelectorAll('#inbox button, #bookings button').forEach(b => b.onclick = () => openThread(b.dataset.c));
     document.title = unread ? `(${unread}) SpaceTwinz Calls` : 'SpaceTwinz Calls';
   } catch {}
   if (!document.hidden) inboxTimer = setTimeout(() => openConvo ? refreshThread() : loadInbox(), openConvo ? 4000 : 8000);
@@ -385,10 +402,19 @@ function drawThread() {
     $('tpaybox').hidden = !payInfo.momo; $('tcur').textContent = payInfo.test ? 'EUR, TEST: no real money' : 'UGX';
     if (payInfo.momo && b.quote && drawThread.priced !== b.at) $('tprice').value = b.quote.total.toLocaleString('en-US');
     drawThread.priced = b.at;
-    $('tpayhint').textContent = (b.quote ? b.quote.nights + ' night' + (b.quote.nights > 1 ? 's' : '') + ' × ' + b.quote.price.toLocaleString('en-US') + ' from your price list. You can change it. ' : 'Add room prices in your dashboard to fill this in automatically. ') + 'Clear the box to accept without online payment.';
+    $('tpayhint').textContent = (b.quote ? b.quote.nights + ' night' + (b.quote.nights > 1 ? 's' : '') + ' × ' + b.quote.price.toLocaleString('en-US') + ' from your price list. You can change it. ' : 'Set “Your prices” on the main screen to fill this in automatically. ') + 'Clear the box to accept without online payment.';
     $('taccept').textContent = payInfo.momo ? 'Accept & ask for payment' : 'Accept';
-    $('tmarktext').textContent = 'Show my tour as Booked' + (b.to ? ' until ' + niceDate(b.to) : b.from ? ' from ' + niceDate(b.from) : '');
+    // Bookings have no chat: just the request, the answer and the payment.
+    const note = t.msgs.find(m => m.booking && m.text)?.text || ''; $('tbooknote').hidden = !note; $('tbooknote').textContent = 'Note: ' + note;
+    const p = payInfo.pay, slug = mySpaces.find(s => s.tourId === t.tour)?.slug;
+    $('tpaylink').hidden = !PAY_LINK || !(p && ['due', 'failed'].includes(p.state) && pl && slug);
+    if (!$('tpaylink').hidden) $('tpaylink').href = pl.wa + '?text=' + encodeURIComponent(`Hello ${t.name || ''}, your booking at ${t.space} is accepted (${niceDate(b.from)}${b.to ? ' to ' + niceDate(b.to) : ''}). Pay ${p.currency} ${Number(p.amount).toLocaleString('en-US')} with MTN MoMo here: https://tours.spacetwinz.com/${slug}/?book=${t.convo}`);
+    // Only tick "Booked" by default when the stay is happening today.
+    if (drawThread.priced !== b.at) { const d = new Date(), now = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); $('tmark').checked = b.from <= now && (b.to || b.from) >= now; }
+    $('tmarktext').textContent = 'Show my tour as Booked now' + (b.to ? ' until ' + niceDate(b.to) : b.from ? ' from ' + niceDate(b.from) : '');
   }
+  const chatty = !b || t.msgs.some(m => !m.booking && !m.system); $('tmsgs').hidden = $('treply').hidden = !chatty;
+  $('tdelete').textContent = b && !chatty ? 'Delete this booking' : 'Delete this conversation';
   const box = $('tmsgs'), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
   box.innerHTML = t.msgs.map(m => `<div class="m ${m.from === 'owner' ? 'me' : 'them'}${m.system ? ' sys' : ''}">${m.booking ? '<b>📅 Booking request</b><br>' + (m.booking.room ? esc(m.booking.room) + ' · ' : '') + esc(niceDate(m.booking.from)) + (m.booking.to ? ' → ' + esc(niceDate(m.booking.to)) : '') + (m.booking.guests ? ' · ' + m.booking.guests + ' guests' : '') + (m.text ? '<br>' : '') : ''}${esc(m.text)}<small>${new Date(m.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></div>`).join('');
   if (atEnd || !drawThread.done) box.scrollTop = box.scrollHeight; drawThread.done = true;
@@ -403,6 +429,36 @@ async function refreshThread() {
   if (!openConvo) return loadInbox();
   try { const d = await api('/api/open', { convo: openConvo }); if (JSON.stringify(d.thread.msgs) !== JSON.stringify(thread?.msgs) || d.thread.booking?.state !== thread?.booking?.state || JSON.stringify(d.pay) !== JSON.stringify(payInfo.pay)) { setThread(d); drawThread(); } } catch {}
   clearTimeout(inboxTimer); if (!document.hidden && openConvo) inboxTimer = setTimeout(refreshThread, 4000);
+}
+// Turn on once the tour itself can open a payment link (?book=…).
+const PAY_LINK = false;
+// ---- Your prices: the owner sets the price per night of each space or room ----
+let mySpaces = [], priceDraft = {};
+async function loadPrices() {
+  try {
+    const list = ((await (await fetch('../spaces.json?t=' + Date.now(), { cache: 'no-store' })).json()).spaces || []);
+    mySpaces = list.filter(s => String(s.number || '').replace(/\D/g, '') === number);
+    $('pricecard').hidden = !mySpaces.length; if (!mySpaces.length || (!owner && !(await claim()))) { $('pricecard').hidden = true; return; }
+    const { prices } = await api('/api/prices');
+    for (const s of mySpaces) priceDraft[s.tourId] = (prices[s.tourId]?.rooms || (s.rooms || []).filter(r => r.price && (r.currency || 'UGX') === 'UGX').map(r => ({ name: r.name, price: r.price }))).map(r => ({ ...r }));
+    drawPrices();
+  } catch { $('pricecard').hidden = true; }
+}
+function drawPrices() {
+  $('prices').innerHTML = mySpaces.map(s => { const rows = priceDraft[s.tourId].length ? priceDraft[s.tourId] : [{ name: 'Whole place', price: '' }]; return `<form class="pspace" data-t="${esc(s.tourId)}"><h3>${esc(s.name)}</h3>
+    ${rows.map((r, i) => `<div class="prow"><input name="n" value="${esc(r.name)}" maxlength="60" placeholder="Room name" aria-label="Room name"><input name="p" value="${r.price ? Number(r.price).toLocaleString('en-US') : ''}" inputmode="numeric" maxlength="10" placeholder="e.g. 150,000" aria-label="Price per night in shillings">${rows.length > 1 ? `<button type="button" class="soft" data-x="${i}" aria-label="Remove ${esc(r.name)}">×</button>` : ''}</div>`).join('')}
+    <div class="row"><button type="button" class="soft" data-add>+ Add a room</button><button type="submit">Save prices</button></div></form>`; }).join('');
+  $('prices').querySelectorAll('form').forEach(f => {
+    const id = f.dataset.t, read = () => [...f.querySelectorAll('.prow')].map(r => ({ name: r.querySelector('[name=n]').value.trim(), price: Number(r.querySelector('[name=p]').value.replace(/[,\s]/g, '')) || '' }));
+    f.querySelector('[data-add]').onclick = () => { priceDraft[id] = [...read(), { name: '', price: '' }]; drawPrices(); };
+    f.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { priceDraft[id] = read().filter((_, i) => i !== +b.dataset.x); drawPrices(); });
+    f.onsubmit = async e => {
+      e.preventDefault(); const rooms = read().filter(r => r.price !== '' || (r.name && r.name !== 'Whole place')), s = mySpaces.find(x => x.tourId === id), btn = f.querySelector('[type=submit]'); btn.disabled = true;
+      try { priceDraft[id] = (await api('/api/prices', { tour: id, space: s.name, rooms })).prices[id]?.rooms || []; toast(rooms.length ? 'Prices saved' : 'Prices removed'); drawPrices(); }
+      catch (err) { toast(err.code ? err.message : 'Couldn’t save. Check your internet.'); }
+      btn.disabled = false;
+    };
+  });
 }
 function closeThread() { openConvo = null; thread = null; show('home'); loadInbox(); }
 $('tback').onclick = closeThread;
@@ -419,7 +475,7 @@ async function decide(decision) {
   const typed = $('tprice').value.trim(), amount = decision === 'accepted' && payInfo.momo && typed ? Number(typed.replace(/[,\s]/g, '')) : null;
   if (amount !== null && !Number.isInteger(amount)) return toast('Type the price as a whole number, e.g. 150,000');
   if (decision === 'accepted' && payInfo.momo && amount === null && !confirm('Accept WITHOUT asking for MoMo payment? The box is empty, so the visitor will not be asked to pay.')) return;
-  if (amount !== null && !confirm('Ask the visitor to pay ' + (payInfo.test ? 'TEST EUR ' : 'UGX ') + amount.toLocaleString('en-US') + '? You can’t change the price after accepting.')) return;
+  if (amount !== null && amount !== b.quote?.total && !confirm('Ask the visitor to pay ' + (payInfo.test ? 'TEST EUR ' : 'UGX ') + amount.toLocaleString('en-US') + '? You can’t change the price after accepting.')) return;
   try {
     setThread(await api('/api/decide', { convo: openConvo, decision, ...(amount !== null ? { amount } : { noPay: true }) })); drawThread();
     if (decision === 'accepted' && $('tmark').checked) { until = b.to || b.from; store.set('st-until', until); setAvail('booked'); }
@@ -441,12 +497,12 @@ $('pairjoin').onclick = async () => {
   try {
     const r = await fetch(RING_URL + '/api/pair-join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ number, code }) });
     const d = await r.json(); if (!r.ok) throw Error(d.error);
-    store.set('st-owner-key:' + number, d.key); $('paircode').value = ''; toast('This phone is linked'); $('innote').textContent = ''; owner = false; loadInbox();
+    store.set('st-owner-key:' + number, d.key); $('paircode').value = ''; toast('This phone is linked'); $('innote').textContent = ''; owner = false; loadInbox(); loadPrices();
   } catch (e) { toast(e.message || 'Wrong or expired code'); }
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) (openConvo ? refreshThread : loadInbox)(); });
 const startConvo = new URLSearchParams(location.search).get('convo');
-claim().then(ok => { if (!ok) return; if (startConvo && /^[a-z0-9]{16,40}$/.test(startConvo)) openThread(startConvo); else loadInbox(); saveStatus(); });
+claim().then(ok => { if (!ok) return; if (startConvo && /^[a-z0-9]{16,40}$/.test(startConvo)) openThread(startConvo); else loadInbox(); saveStatus(); loadPrices(); });
 
 // Opened from a call notification, or the owner left it online last time: reconnect straight away.
 const answering = new URLSearchParams(location.search).has('answer');
