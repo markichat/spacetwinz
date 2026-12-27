@@ -9,3 +9,19 @@ binding = "RING"
 id = "abe0e5f1104243f1860c95e03fc6c5bb"
 
 # Secret set in the Cloudflare dashboard (never in this file): FCM_SERVICE_ACCOUNT
+
+# ---- MTN MoMo booking payments ----
+# TEST settings. No real money moves. For real payments, after MTN approves the business:
+#   MOMO_BASE = "https://momoapi.momo.africa", MOMO_TARGET = "mtnuganda", MOMO_CURRENCY = "UGX"
+# Secrets, set in the Cloudflare dashboard only (never in this file, chat or GitHub):
+#   MOMO_SUBSCRIPTION_KEY, MOMO_USER, MOMO_KEY
+[vars]
+MOMO_BASE = "https://sandbox.momodeveloper.mtn.com"
+MOMO_TARGET = "sandbox"
+MOMO_CURRENCY = "EUR"
+# Money goes to Matwale's own MoMo account, so list only spaces Matwale is paid for.
+MOMO_NUMBERS = "0771405271"
+MOMO_SPACES = "Matwale Airbnb"
+
+[triggers]
+crons = ["*/5 * * * *"]

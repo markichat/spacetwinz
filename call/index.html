@@ -77,6 +77,7 @@
     <h2>📅 Booking request</h2><p id="tbookwhen"></p><p id="tbookstate" class="bstate"></p>
     <div id="tbookact">
       <label class="check"><input type="checkbox" id="tmark" checked> <span id="tmarktext">Show my tour as Booked for these dates</span></label>
+      <div id="tpaybox" hidden style="margin-top:12px"><label for="tprice">Total to ask for by MTN MoMo (<span id="tcur">UGX</span>)</label><input id="tprice" inputmode="numeric" maxlength="11" placeholder="e.g. 150,000"><p class="hint" id="tpayhint">Leave empty to accept without online payment.</p></div>
       <div class="row" style="margin-top:10px"><button class="decline" id="tdecline" type="button">Decline</button><button class="accept" id="taccept" type="button">Accept</button></div>
     </div>
   </div>
@@ -337,7 +338,7 @@ const ownerKey = () => {
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const niceDate = d => { const x = new Date(d + 'T00:00:00'); return isNaN(x) ? d : x.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }); };
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'now' : m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' h' : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); };
-let owner = false, openConvo = null, thread = null, inboxTimer = null;
+let payInfo = {}, owner = false, openConvo = null, thread = null, inboxTimer = null;
 async function claim() {
   try { await api('/api/owner'); owner = true; $('linkbox').hidden = true; $('pairdetails').hidden = false; return true; }
   catch (e) {
@@ -369,6 +370,9 @@ function phoneLink(c) {
   const intl = /^0\d{9}$/.test(d) ? '256' + d.slice(1) : d;
   return { tel: 'tel:+' + intl, wa: 'https://wa.me/' + intl };
 }
+// MTN MoMo: what the visitor owes or has paid for this booking.
+const setThread = d => { thread = d.thread; payInfo = { pay: d.pay, momo: d.momo, test: d.momoTest }; };
+const payText = () => { const p = payInfo.pay; if (!p) return ''; const a = p.currency + ' ' + Number(p.amount).toLocaleString('en-US'); return (p.test ? ' · TEST' : '') + (p.state === 'paid' ? ' · ✅ PAID ' + a + (p.receipt ? ' (MTN ref ' + p.receipt + ')' : '') : p.state === 'pending' ? ' · visitor is paying ' + a + '…' : p.state === 'failed' ? ' · last payment try failed, ' + a + ' still due' : ' · ' + a + ' not paid yet'); };
 function drawThread() {
   const t = thread; if (!t) return;
   $('tname').textContent = t.name || 'Visitor'; $('tspace').textContent = [t.space, t.contact].filter(Boolean).join(' · ');
@@ -376,8 +380,9 @@ function drawThread() {
   const b = t.booking; $('tbook').hidden = !b;
   if (b) {
     $('tbookwhen').textContent = (b.room ? b.room + ' · ' : '') + niceDate(b.from) + (b.to ? ' → ' + niceDate(b.to) : '') + (b.guests ? ' · ' + b.guests + ' guest' + (b.guests > 1 ? 's' : '') : '');
-    $('tbookstate').textContent = b.state === 'accepted' ? '✓ You accepted this booking' : b.state === 'declined' ? '✕ You declined this booking' : 'Waiting for your answer';
+    $('tbookstate').textContent = b.state === 'accepted' ? '✓ You accepted this booking' + payText() : b.state === 'declined' ? '✕ You declined this booking' : 'Waiting for your answer';
     $('tbookstate').className = 'bstate ' + b.state; $('tbookact').hidden = b.state !== 'pending';
+    $('tpaybox').hidden = !payInfo.momo; $('tcur').textContent = payInfo.test ? 'EUR, TEST: no real money' : 'UGX';
     $('tmarktext').textContent = 'Show my tour as Booked' + (b.to ? ' until ' + niceDate(b.to) : b.from ? ' from ' + niceDate(b.from) : '');
   }
   const box = $('tmsgs'), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
@@ -385,14 +390,14 @@ function drawThread() {
   if (atEnd || !drawThread.done) box.scrollTop = box.scrollHeight; drawThread.done = true;
 }
 async function openThread(c) {
-  openConvo = c; thread = null; drawThread.done = false; show('thread'); $('tmsgs').innerHTML = '<p class="hint">Loading…</p>'; $('tbook').hidden = true; $('tcontact').hidden = true;
-  try { thread = (await api('/api/open', { convo: c })).thread; drawThread(); }
+  openConvo = c; thread = null; drawThread.done = false; show('thread'); $('tmsgs').innerHTML = '<p class="hint">Loading…</p>'; $('tbook').hidden = true; $('tcontact').hidden = true; $('tprice').value = '';
+  try { setThread(await api('/api/open', { convo: c })); drawThread(); }
   catch (e) { toast(e.code === 404 ? 'That conversation was deleted' : 'Couldn’t open the conversation'); return closeThread(); }
   history.replaceState(null, '', location.pathname); loadInbox();
 }
 async function refreshThread() {
   if (!openConvo) return loadInbox();
-  try { const d = await api('/api/open', { convo: openConvo }); if (JSON.stringify(d.thread.msgs) !== JSON.stringify(thread?.msgs) || d.thread.booking?.state !== thread?.booking?.state) { thread = d.thread; drawThread(); } } catch {}
+  try { const d = await api('/api/open', { convo: openConvo }); if (JSON.stringify(d.thread.msgs) !== JSON.stringify(thread?.msgs) || d.thread.booking?.state !== thread?.booking?.state || JSON.stringify(d.pay) !== JSON.stringify(payInfo.pay)) { setThread(d); drawThread(); } } catch {}
   clearTimeout(inboxTimer); if (!document.hidden && openConvo) inboxTimer = setTimeout(refreshThread, 4000);
 }
 function closeThread() { openConvo = null; thread = null; show('home'); loadInbox(); }
@@ -401,23 +406,26 @@ $('ttext').addEventListener('input', e => { e.target.style.height = 'auto'; e.ta
 $('treply').onsubmit = async e => {
   e.preventDefault(); const text = $('ttext').value.trim(); if (!text || !openConvo) return;
   const btn = e.target.querySelector('button'); btn.disabled = true;
-  try { thread = (await api('/api/reply', { convo: openConvo, text })).thread; $('ttext').value = ''; $('ttext').style.height = 'auto'; drawThread.done = false; drawThread(); }
+  try { setThread(await api('/api/reply', { convo: openConvo, text })); $('ttext').value = ''; $('ttext').style.height = 'auto'; drawThread.done = false; drawThread(); }
   catch { toast('Couldn’t send. Check your internet.'); }
   btn.disabled = false;
 };
 async function decide(decision) {
   const b = thread?.booking; if (!b) return;
+  const typed = $('tprice').value.trim(), amount = decision === 'accepted' && payInfo.momo && typed ? Number(typed.replace(/[,\s]/g, '')) : null;
+  if (amount !== null && !Number.isInteger(amount)) return toast('Type the price as a whole number, e.g. 150,000');
+  if (amount !== null && !confirm('Ask the visitor to pay ' + (payInfo.test ? 'TEST EUR ' : 'UGX ') + amount.toLocaleString('en-US') + '? You can’t change the price after accepting.')) return;
   try {
-    thread = (await api('/api/decide', { convo: openConvo, decision })).thread; drawThread();
+    setThread(await api('/api/decide', { convo: openConvo, decision, ...(amount !== null ? { amount } : {}) })); drawThread();
     if (decision === 'accepted' && $('tmark').checked) { until = b.to || b.from; store.set('st-until', until); setAvail('booked'); }
     toast(decision === 'accepted' ? 'Booking accepted. The visitor sees it now.' : 'Booking declined');
-  } catch { toast('Couldn’t save. Check your internet.'); }
+  } catch (e) { toast(e.code ? e.message : 'Couldn’t save. Check your internet.'); }
 }
 $('taccept').onclick = () => decide('accepted');
 $('tdecline').onclick = () => decide('declined');
 $('tdelete').onclick = async () => {
   if (!openConvo || !confirm('Delete this conversation? This can’t be undone.')) return;
-  try { await api('/api/delete', { convo: openConvo }); toast('Conversation deleted'); closeThread(); } catch { toast('Couldn’t delete. Check your internet.'); }
+  try { await api('/api/delete', { convo: openConvo }); toast('Conversation deleted'); closeThread(); } catch (e) { toast(e.code === 409 ? e.message : 'Couldn’t delete. Check your internet.'); }
 };
 $('pairdetails').addEventListener('toggle', async () => {
   if (!$('pairdetails').open) return; $('paircodeshow').textContent = '······';

@@ -2,6 +2,7 @@
 // Wakes an owner's phone with a web push when a tour visitor calls and the SpaceTwinz Calls app is closed.
 // Also keeps visitor texts and booking requests, readable only by the owner's phones (owner key).
 // Storage: one Workers KV namespace bound as RING. No secrets to configure: push keys are created on first use.
+import { momoOn, isTest, goodAmount, MIN, MAX, payPhone, getPay, showPay, startPay, checkPay, waiting } from './momo.js';
 const ALLOWED = new Set(['https://markichat.github.io', 'https://spacetwinz.com', 'https://www.spacetwinz.com', 'https://tours.spacetwinz.com', 'http://localhost:8081', 'http://127.0.0.1:8081']);
 // Any https address on spacetwinz.com (e.g. tours.spacetwinz.com, app.spacetwinz.com) is ours too.
 const ours = o => ALLOWED.has(o) || /^https:\/\/([a-z0-9-]+\.)*spacetwinz\.com$/.test(o);
@@ -134,7 +135,23 @@ async function saveThread(env, number, t) {
   inbox.unshift({ convo: t.convo, name: t.name, contact: t.contact, space: t.space, last: last ? clip(last.text, 90) : '', from: last?.from || '', at: t.updated, unread: t.unread || 0, booking: t.booking?.state || '' });
   await env.RING.put('inbox:' + number, JSON.stringify(inbox.slice(0, 60)));
 }
-const forVisitor = t => ({ convo: t.convo, msgs: t.msgs, booking: t.booking || null, seen: t.seen || 0 });
+const forVisitor = (t, pay = null) => ({ convo: t.convo, msgs: t.msgs, booking: t.booking || null, seen: t.seen || 0, pay });
+// ---- MTN MoMo: refresh a waiting payment, and tell both phones once when it settles ----
+const cash = (n, cur) => cur + ' ' + Number(n).toLocaleString('en-US');
+async function settle(env, number, t) {
+  if (t?.booking?.state !== 'accepted' || !t.booking.price) return null;
+  const { pay } = await checkPay(env, number, t.convo, t.booking.at);
+  if (pay?.state === 'paid' && !t.booking.paid) {
+    t.booking.paid = true;
+    const note = (t.booking.test ? 'TEST: ' : '') + 'Paid ' + cash(pay.amount, pay.currency) + ' with MTN MoMo.' + (pay.receipt ? ' MTN reference ' + pay.receipt + '.' : '');
+    t.msgs.push({ id: 'paid-' + t.booking.at, from: 'visitor', system: true, text: note, at: Date.now() });
+    t.unread = (t.unread || 0) + 1;
+    await saveThread(env, number, t);
+    await alertOwner(env, number, { type: 'msg', title: (t.booking.test ? 'TEST ' : '') + '✅ Booking paid · ' + (t.name || 'Visitor'), body: note, convo: t.convo, at: String(Date.now()) });
+  }
+  return showPay(env, t, pay);
+}
+const forOwner = async (env, number, t) => ({ thread: t, pay: showPay(env, t, await getPay(env, number, t)), momo: momoOn(env, number, t.space), momoTest: isTest(env) });
 
 export default {
   async fetch(req, env) {
@@ -153,7 +170,7 @@ export default {
           const c = url.searchParams.get('convo');
           if (!goodConvo(c)) return json(origin, 400, { error: 'Bad conversation' });
           const t = await env.RING.get('chat:' + n + ':' + c, 'json');
-          return t ? json(origin, 200, forVisitor(t)) : json(origin, 404, { error: 'Not found' });
+          return t ? json(origin, 200, forVisitor(t, await settle(env, n, t))) : json(origin, 404, { error: 'Not found' });
         }
         return json(origin, 404, { error: 'Not found' });
       }
@@ -173,6 +190,7 @@ export default {
         if (await limited(env, 'send:' + ip, 20)) return json(origin, 429, { error: 'Too many messages, try again in a few minutes' });
         const key = 'chat:' + number + ':' + convo;
         const t = (await env.RING.get(key, 'json')) || { convo, msgs: [], unread: 0, created: Date.now() };
+        if (bk && (await getPay(env, number, t))?.state === 'pending') return json(origin, 409, { error: 'Finish the MoMo payment on your phone first' });
         t.space = clip(b.space, 60) || t.space || '';
         t.name = clip(b.name, 40) || t.name || '';
         t.contact = clip(b.contact, 30) || t.contact || '';
@@ -190,7 +208,23 @@ export default {
         const title = bk ? '📅 Booking request from ' + who : '💬 ' + who + (t.space ? ' · ' + t.space : '');
         const body = bk ? ((t.booking.room ? t.booking.room + ' · ' : '') + from + (t.booking.to ? ' → ' + t.booking.to : '') + (t.booking.guests ? ' · ' + t.booking.guests + ' guests' : '') + (text ? ' · ' + text : '')).slice(0, 180) : text.slice(0, 180);
         const sent = await alertOwner(env, number, { type: 'msg', title, body, convo, at: String(Date.now()) });
-        return json(origin, 200, { ok: true, alerted: sent, thread: forVisitor(t) });
+        return json(origin, 200, { ok: true, alerted: sent, thread: forVisitor(t, await settle(env, number, t)) });
+      }
+
+      // ---- visitor pays for a booking the owner has accepted ----
+      if (url.pathname === '/api/pay') {
+        if (!goodConvo(b.convo)) return json(origin, 400, { error: 'Bad conversation' });
+        const phone = payPhone(b.phone);
+        if (!phone) return json(origin, 400, { error: 'Enter a Ugandan MTN number, e.g. 0772 000 000' });
+        const t = await env.RING.get('chat:' + number + ':' + b.convo, 'json');
+        if (!t) return json(origin, 404, { error: 'Booking not found' });
+        if (t.booking?.state !== 'accepted' || !t.booking.price) return json(origin, 409, { error: 'The owner has not asked for payment on this booking' });
+        if (!momoOn(env, number, t.space)) return json(origin, 503, { error: 'MoMo payment is not available right now' });
+        if (!!t.booking.test !== isTest(env)) return json(origin, 409, { error: 'This booking was a test. Please send a new request.' });
+        // Each try makes a phone buzz, so keep them few: per visitor, and per phone being asked.
+        if (await limited(env, 'pay:' + ip, 6) || await limited(env, 'payto:' + phone, 4)) return json(origin, 429, { error: 'Too many tries. Wait 10 minutes.' });
+        let p; try { p = await startPay(env, number, t, phone); } catch (e) { console.error(String(e)); return json(origin, 502, { error: 'MTN MoMo is not answering. Nothing was charged. Try again shortly.' }); }
+        return json(origin, 200, { ok: true, thread: forVisitor(t, showPay(env, t, p)) });
       }
 
       if (url.pathname === '/api/subscribe') {
@@ -252,6 +286,8 @@ export default {
         if (!goodConvo(b.convo)) return json(origin, 400, { error: 'Bad conversation' });
         const key = 'chat:' + number + ':' + b.convo;
         if (url.pathname === '/api/delete') {
+          const gone = await env.RING.get(key, 'json');
+          if ((await getPay(env, number, gone))?.state === 'pending') return json(origin, 409, { error: 'A payment is in progress. Try again in a few minutes.' });
           await env.RING.delete(key);
           const inbox = ((await env.RING.get('inbox:' + number, 'json')) || []).filter(x => x.convo !== b.convo);
           await env.RING.put('inbox:' + number, JSON.stringify(inbox));
@@ -260,8 +296,9 @@ export default {
         const t = await env.RING.get(key, 'json');
         if (!t) return json(origin, 404, { error: 'Conversation not found' });
         if (url.pathname === '/api/open') {
+          await settle(env, number, t);
           if (t.unread) { t.unread = 0; t.seen = Date.now(); await saveThread(env, number, t); }
-          return json(origin, 200, { ok: true, thread: t });
+          return json(origin, 200, { ok: true, ...(await forOwner(env, number, t)) });
         }
         if (url.pathname === '/api/reply') {
           const text = clip(b.text, 1000);
@@ -270,16 +307,32 @@ export default {
         } else {
           if (!t.booking) return json(origin, 400, { error: 'No booking request here' });
           const ok = b.decision === 'accepted';
+          if (t.booking.state !== 'pending') return json(origin, 409, { error: 'You already answered this booking' });
+          if (b.amount != null && ok) {
+            if (!momoOn(env, number, t.space)) return json(origin, 400, { error: 'MoMo payment is not set up for this space' });
+            if (!goodAmount(b.amount)) return json(origin, 400, { error: `Enter a whole amount from ${MIN.toLocaleString('en-US')} to ${MAX.toLocaleString('en-US')}` });
+            Object.assign(t.booking, { price: b.amount, currency: env.MOMO_CURRENCY, test: isTest(env) });
+          }
           t.booking.state = ok ? 'accepted' : 'declined';
-          t.msgs.push({ id: crypto.randomUUID().slice(0, 8), from: 'owner', system: true, text: clip(b.text, 400) || (ok ? 'Your booking is confirmed. The owner will contact you with the details.' : 'Sorry, the space isn\'t available for those dates.'), at: Date.now() });
+          t.msgs.push({ id: crypto.randomUUID().slice(0, 8), from: 'owner', system: true, text: clip(b.text, 400) || (ok ? (t.booking.price ? 'Your booking is accepted. Pay ' + cash(t.booking.price, t.booking.currency) + ' with MTN MoMo below to secure it.' : 'Your booking is confirmed. The owner will contact you with the details.') : 'Sorry, the space isn\'t available for those dates.'), at: Date.now() });
         }
         t.unread = 0; t.seen = Date.now();
         await saveThread(env, number, t);
-        return json(origin, 200, { ok: true, thread: t });
+        return json(origin, 200, { ok: true, ...(await forOwner(env, number, t)) });
       }
       return json(origin, 404, { error: 'Not found' });
     } catch (e) {
       return json(origin, 500, { error: 'Server error' });
+    }
+  },
+  // Every 5 minutes: settle payments whose visitor closed the tour before MTN answered.
+  async scheduled(_event, env) {
+    if (!env.MOMO_KEY) return;
+    for (const w of await waiting(env)) {
+      try {
+        const t = await env.RING.get('chat:' + w.number + ':' + w.convo, 'json');
+        if (t?.booking?.at === w.booking) await settle(env, w.number, t); else await checkPay(env, w.number, w.convo, w.booking);
+      } catch (e) { console.error(String(e)); }
     }
   },
 };

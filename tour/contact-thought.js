@@ -343,7 +343,11 @@ class TourChat{
  <label>Anything the owner should know <i>(optional)</i><textarea name="note" maxlength="600" rows="2"></textarea></label>
  <p class="tc-est" hidden></p>
  <button type="submit" class="tc-primary">Send booking request</button>
- <p class="tc-fine">The owner confirms or declines in their SpaceTwinz app. Nothing is paid here.</p>
+ <p class="tc-fine">The owner confirms or declines in their SpaceTwinz app. You pay nothing until they accept.</p>
+</form>
+<form class="tc-pay" hidden>
+ <b class="tc-paytitle"></b><p class="tc-paynote" aria-live="polite"></p>
+ <div class="tc-payrow"><input name="phone" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="0772 000 000" aria-label="MTN MoMo number that will pay" required><button type="submit">Pay with MoMo</button></div>
 </form>
 <form class="tc-send">
  <div class="tc-me" hidden><input name="name" maxlength="40" autocomplete="name" placeholder="Your name"><input name="contact" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="Phone (optional)"></div>
@@ -353,7 +357,8 @@ class TourChat{
 <a class="tc-wa" hidden target="_blank" rel="noopener">Also send it on WhatsApp ↗</a>`;
     document.body.append(this.el);
     const q=c=>this.el.querySelector(c);this.q=q;
-    this.log=q('.tc-log');this.book=q('.tc-book');this.send=q('.tc-send');
+    this.log=q('.tc-log');this.book=q('.tc-book');this.send=q('.tc-send');this.payBox=q('.tc-pay');
+    this.payBox.onsubmit=e=>{e.preventDefault();this.payNow()};
     q('.tc-close').onclick=()=>this.close();
     this.el.addEventListener('keydown',e=>{if(e.key==='Escape')this.close()});
     for(const f of [this.book,this.send]){f.name.value=me.name||'';f.contact.value=me.contact||''}
@@ -425,9 +430,27 @@ class TourChat{
     try{
       const r=await fetch(RING_URL+'/api/send',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({number:this.number,convo:this.convo,space:this.space,...body})});
       const d=await r.json().catch(()=>({}));
-      if(r.ok){ok=true;this.thread=d.thread;this.seenCount=this.ownerCount();this.render(true)}else this.error(d.error||'Couldn’t send. Please try again.');
+      if(r.ok){ok=true;this.thread=d.thread;this.seenCount=this.ownerCount();this.render(true);this.schedule()}else this.error(d.error||'Couldn’t send. Please try again.');
     }catch{this.error('No internet connection. Please try again.')}
     btn.disabled=false;this.busy=false;return ok;
+  }
+  // MTN MoMo: shown once the owner accepts with a price. The visitor approves with their PIN on their own phone, never here.
+  async payNow(){
+    if(this.paying)return;this.paying=true;this.error('');const btn=this.payBox.querySelector('button');btn.disabled=true;
+    try{
+      const r=await fetch(RING_URL+'/api/pay',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({number:this.number,convo:this.convo,phone:this.payBox.phone.value})});
+      const d=await r.json().catch(()=>({}));
+      if(r.ok){this.thread=d.thread;this.render(true);this.schedule()}else this.error(d.error||'Couldn’t start the payment. Please try again.');
+    }catch{this.error('Connection lost. Wait a moment before trying again: if a MoMo prompt appears on your phone, it is this booking.')}
+    btn.disabled=false;this.paying=false;
+  }
+  drawPay(){
+    const p=this.thread?.pay,box=this.payBox;box.hidden=!p||this.mode==='book';if(!p)return;
+    box.className='tc-pay '+p.state;const amt=money(p.amount,p.currency),q=c=>box.querySelector(c);
+    q('.tc-paytitle').textContent=(p.test?'TEST, no real money · ':'')+(p.state==='paid'?'✓ Paid '+amt:p.state==='pending'?'Check your phone':'Pay '+amt+' with MTN MoMo');
+    q('.tc-paynote').textContent=p.state==='paid'?(p.receipt?'MTN reference '+p.receipt:'Payment received.'):p.state==='pending'?'Enter your MoMo PIN on your phone to approve '+amt+'. This updates by itself.':p.state==='failed'?p.reason+' You can try again.':'You’ll get a prompt on your phone. Never type your PIN here.';
+    q('.tc-payrow').hidden=p.state==='paid'||p.state==='pending';
+    if(!box.phone.value&&document.activeElement!==box.phone)box.phone.value=this.book.contact.value||this.send.contact.value||'';
   }
   ownerCount(){return (this.thread?.msgs||[]).filter(m=>m.from==='owner').length}
   async poll(now){
@@ -435,8 +458,8 @@ class TourChat{
     try{
       const r=await fetch(RING_URL+'/api/thread?number='+this.number+'&convo='+this.convo,{cache:'no-store'});
       if(r.status===404){if(!this.thread){this.convo='';mem.set(this.key(),'')}}
-      else if(r.ok){const d=await r.json();const before=JSON.stringify(this.thread?.msgs||[]);this.thread=d;
-        if(JSON.stringify(d.msgs)!==before)this.render(true);
+      else if(r.ok){const d=await r.json();const before=JSON.stringify([this.thread?.msgs||[],this.thread?.pay]);this.thread=d;
+        if(JSON.stringify([d.msgs,d.pay])!==before)this.render(true);
         const n=this.ownerCount();if(this.seenCount===undefined)this.seenCount=Number(mem.get(this.key()+'-seen')||0);
         if(n>this.seenCount){if(this.el.hidden){this.onUnread(true);this.toast.textContent='💬 The owner replied · tap to read';this.toast.hidden=false}else{this.seenCount=n;mem.set(this.key()+'-seen',n)}}}
     }catch{}
@@ -445,6 +468,7 @@ class TourChat{
   schedule(){clearTimeout(this.timer);if(!this.convo)return;const fresh=Date.now()-(this.thread?.msgs?.slice(-1)[0]?.at||0)<36e5;
     this.timer=setTimeout(()=>this.poll(),this.el.hidden?(fresh?15000:60000):4000)}
   render(scroll){
+    this.drawPay();
     const msgs=this.thread?.msgs||[];
     if(!msgs.length){this.log.innerHTML='<p class="tc-empty">Ask about prices, dates or anything you see in the tour. The owner gets your message on their phone.</p>';if(this.mode==='book')this.log.hidden=true;return}
     if(this.mode!=='book')this.log.hidden=false;
@@ -453,7 +477,7 @@ class TourChat{
       const time=new Date(m.at).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
       let card='';
       if(m.booking){const b=m.booking,state=bk&&bk.from===b.from?bk.state:'pending';
-        card=`<div class="tc-card ${state}"><b>📅 Booking request</b><span>${b.room?esc(b.room)+' · ':''}${esc(niceDate(b.from))}${b.to?' → '+esc(niceDate(b.to)):''}${b.guests?' · '+b.guests+' guest'+(b.guests>1?'s':''):''}</span><em>${state==='accepted'?'✓ Confirmed by the owner':state==='declined'?'✕ Not available':'Waiting for the owner…'}</em></div>`}
+        card=`<div class="tc-card ${state}"><b>📅 Booking request</b><span>${b.room?esc(b.room)+' · ':''}${esc(niceDate(b.from))}${b.to?' → '+esc(niceDate(b.to)):''}${b.guests?' · '+b.guests+' guest'+(b.guests>1?'s':''):''}</span><em>${state==='accepted'?(this.thread.pay&&this.thread.pay.state!=='paid'?'✓ Accepted · payment due':this.thread.pay?'✓ Confirmed and paid':'✓ Confirmed by the owner'):state==='declined'?'✕ Not available':'Waiting for the owner…'}</em></div>`}
       return `<div class="tc-msg ${m.from==='owner'?'them':'me'}${m.system?' sys':''}">${card}${m.text?'<p>'+esc(m.text)+'</p>':''}<small>${m.from==='owner'?'Owner · ':''}${time}</small></div>`;
     }).join('')+(this.thread.seen&&msgs[msgs.length-1].from==='visitor'?'<small class="tc-seen">Seen by the owner</small>':'');
     if(scroll)this.log.scrollTop=this.log.scrollHeight;
